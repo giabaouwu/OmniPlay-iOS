@@ -1,0 +1,56 @@
+name: Build OmniPlay RPG iOS (.ipa - 100% Free)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen (if missing)
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+
+      - name: Generate Xcode project & Build unsigned .ipa
+        run: |
+          if [ -f "OmniPlay-iOS/project.yml" ]; then
+            cd OmniPlay-iOS
+          fi
+          xcodegen generate
+          BUILD_VER="$(date -u +%Y%m%d%H%M)"
+          SHORT_VER="1.4.${GITHUB_RUN_NUMBER:-0}"
+          echo "Building OmniPlayRPG v${SHORT_VER} (CFBundleVersion=${BUILD_VER}) — in-place upgrade safe!"
+          xcodebuild \
+            -project OmniPlayRPG.xcodeproj \
+            -scheme OmniPlayRPG \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            MARKETING_VERSION="${SHORT_VER}" \
+            CURRENT_PROJECT_VERSION="${BUILD_VER}" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+          rm -rf Payload OmniPlay-RPG-iOS.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/OmniPlayRPG.app Payload/
+          zip -qry OmniPlay-RPG-iOS.ipa Payload
+          ls -lh OmniPlay-RPG-iOS.ipa
+
+      - name: Upload OmniPlay-RPG-iOS.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniPlay-RPG-iOS-ipa
+          path: "**/OmniPlay-RPG-iOS.ipa"
+          if-no-files-found: error

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>OmniPlay EasyRPG (RM2000 / RM2003)</title>
+  <!--OMNI_INJECT_HEAD-->
+  <style>
+    html, body { margin:0; padding:0; width:100%; height:100%; background:#000; color:#cbd5e1; overflow:hidden; touch-action:none; font-family:-apple-system,sans-serif; }
+    #status { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); font-size:15px; color:#94a3b8; text-align:center; pointer-events:none; z-index:5; }
+    #canvas { position:absolute; top:50%; left:50%; width:100%; height:100%; object-fit:contain; transform:translate(-50%,-50%); border:0; image-rendering:pixelated; outline:none; }
+  </style>
+</head>
+<body>
+  <div id="status">Đang khởi động EasyRPG 0.8.1 (RPG Maker 2000 / 2003)…</div>
+  <canvas id="canvas" tabindex="-1"></canvas>
+  <script src="index.js"></script>
+  <script>
+    (function () {
+      var canvas = document.getElementById('canvas');
+      var playerMod = null;
+      var lastSyncedHash = {};
+
+      function hydrateLsd(FS) {
+        if (!window.OmniSaveFs) return;
+        try {
+          var names = (OmniSaveFs.list('save') || '').split('\n').concat((OmniSaveFs.list('.') || '').split('\n'))
+            .filter(function (n) { return /\.lsd$/i.test(n); });
+          names.forEach(function (fn) {
+            var b64 = OmniSaveFs.readBase64('save/' + fn) || OmniSaveFs.readBase64(fn);
+            if (!b64) return;
+            var bin = atob(b64), u = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+            try { FS.writeFile('Save/' + fn, u); lastSyncedHash[fn] = b64.length; } catch (e) {}
+          });
+        } catch (e) {}
+      }
+
+      function mirrorLsd(FS) {
+        if (!window.OmniSaveFs || !FS) return;
+        try {
+          (FS.readdir('Save') || []).forEach(function (fn) {
+            if (!/\.lsd$/i.test(fn)) return;
+            var data = FS.readFile('Save/' + fn);
+            var s = '', CH = 0x8000;
+            for (var i = 0; i < data.length; i += CH) s += String.fromCharCode.apply(null, data.subarray(i, i + CH));
+            var b64 = btoa(s);
+            if (lastSyncedHash[fn] !== b64.length) {
+              lastSyncedHash[fn] = b64.length;
+              OmniSaveFs.writeBase64('save/' + fn, b64);
+            }
+          });
+        } catch (e) {}
+      }
+
+      window.addEventListener('load', function () {
+        if (typeof createEasyRpgPlayer !== 'function') {
+          document.getElementById('status').textContent = 'Không nạp được EasyRPG WebAssembly.';
+          return;
+        }
+        createEasyRpgPlayer({ game: 'default' }).then(function (Module) {
+          playerMod = Module;
+          if (Module.initApi) Module.initApi();
+          if (Module.FS) hydrateLsd(Module.FS);
+          canvas.focus();
+          setInterval(function () { if (playerMod && playerMod.FS) mirrorLsd(playerMod.FS); }, 4000);
+        });
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && playerMod && playerMod.FS) mirrorLsd(playerMod.FS);
+      });
+    })();
+  </script>
+</body>
+</html>
