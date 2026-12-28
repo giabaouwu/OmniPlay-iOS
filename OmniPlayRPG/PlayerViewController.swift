@@ -33,9 +33,18 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
     required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
 
     override var prefersStatusBarHidden: Bool { true }
+    override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .fade }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { forcedOrientationMask }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        AppDelegate.orientationLock = forcedOrientationMask
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -50,6 +59,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
 
     private func applyOrientation(_ mask: UIInterfaceOrientationMask) {
         forcedOrientationMask = mask
+        AppDelegate.orientationLock = mask
         if #available(iOS 16.0, *) {
             setNeedsUpdateOfSupportedInterfaceOrientations()
             view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
@@ -87,6 +97,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if isBeingDismissed {
+            AppDelegate.orientationLock = .allButUpsideDown
             stopRemoteStreamIfNeeded()
         }
     }

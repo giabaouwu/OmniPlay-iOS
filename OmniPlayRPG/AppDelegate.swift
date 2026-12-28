@@ -3,6 +3,7 @@ import UIKit
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
+    static var orientationLock: UIInterfaceOrientationMask = .allButUpsideDown
 
     func application(
         _ application: UIApplication,
@@ -10,13 +11,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         OmniOtaStore.reconcileWithInstalledBundleVersion()
         prepareFilesAppFolder()
-
-        let win = UIWindow(frame: UIScreen.main.bounds)
-        win.backgroundColor = UIColor(red: 0.05, green: 0.06, blue: 0.09, alpha: 1.0)
-        win.rootViewController = MainTabViewController()
-        win.makeKeyAndVisible()
-        self.window = win
         return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let cfg = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+        cfg.delegateClass = SceneDelegate.self
+        return cfg
+    }
+
+    func application(
+        _ application: UIApplication,
+        supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        return AppDelegate.orientationLock
     }
 
     /// Creates Documents/Games/ and a guide file on first launch so iOS immediately exposes

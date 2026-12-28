@@ -318,18 +318,18 @@
       '#omni-custom-layer{position:fixed;inset:0;pointer-events:none;z-index:2}' +
       '.omni-left-ctrl{position:fixed;z-index:3;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:136px;height:136px;pointer-events:auto;touch-action:none;opacity:.80;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-dpad-grid{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;width:100%;height:100%;gap:3px}' +
-      '.omni-dpad-btn{background:linear-gradient(180deg,rgba(51,65,85,.78),rgba(15,23,42,.86));border:1.5px solid rgba(148,163,184,.48);border-radius:11px;color:#f8fafc;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px rgba(0,0,0,.38)}' +
-      '.omni-dpad-btn.active{background:linear-gradient(180deg,rgba(59,130,246,.95),rgba(29,78,216,.95));border-color:#93c5fd;box-shadow:0 0 14px rgba(59,130,246,.7)}' +
-      '.omni-joy-base{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(15,23,42,.48),rgba(9,13,22,.72));border:2px solid rgba(96,165,250,.55);position:relative;box-shadow:inset 0 0 16px rgba(0,0,0,.45)}' +
-      '.omni-joy-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#93c5fd,#2563eb);border:1.5px solid rgba(255,255,255,.5);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(37,99,235,.55)}' +
+      '.omni-dpad-btn{background:linear-gradient(180deg,rgba(30,41,59,.62),rgba(15,23,42,.74));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.22);border-radius:13px;color:rgba(248,250,252,.94);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 4px 14px rgba(0,0,0,.35);transition:background .08s ease,border-color .08s ease,transform .08s ease}' +
+      '.omni-dpad-btn.active{background:linear-gradient(180deg,rgba(59,130,246,.82),rgba(29,78,216,.88));border-color:rgba(191,219,254,.9);box-shadow:0 0 16px rgba(59,130,246,.65);transform:scale(.95)}' +
+      '.omni-joy-base{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(15,23,42,.38),rgba(9,13,22,.64));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.24);position:relative;box-shadow:inset 0 0 18px rgba(0,0,0,.42),0 6px 18px rgba(0,0,0,.32)}' +
+      '.omni-joy-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(191,219,254,.9),rgba(37,99,235,.88));border:1.5px solid rgba(255,255,255,.6);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(37,99,235,.48)}' +
       '.omni-right-ctrl{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:58px 58px;gap:9px;pointer-events:auto;touch-action:none;opacity:.84;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-right-ctrl.vn-mode .omni-act-btn[data-k^="ShiftLeft|"],.omni-right-ctrl.vn-mode .omni-act-btn[data-k^="Space|"]{display:none!important}' +
       '#omni-more-menu{position:fixed;z-index:2147483643;top:52px;left:12px;display:none;flex-wrap:wrap;gap:6px;max-width:min(360px,calc(100% - 24px));padding:8px;border-radius:16px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.45);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:auto}' +
       '#omni-more-menu.open{display:flex}' +
       '#omni-more-menu button{border:0;border-radius:11px;padding:7px 11px;font-size:12px;font-weight:600;color:#f1f5f9;background:rgba(30,41,59,.92);cursor:pointer;white-space:nowrap}' +
       '#omni-more-menu button.on{background:#2563eb;color:#fff}' +
-      '.omni-act-btn{width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 5px 14px rgba(0,0,0,.42);transform:scale(var(--btn-sc,1));-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
-      '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .9));filter:brightness(1.28);box-shadow:0 0 16px rgba(255,255,255,.45)}' +
+      '.omni-act-btn{width:58px;height:58px;border-radius:50%;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.26);color:#f8fafc;font-size:11px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.2),0 5px 14px rgba(0,0,0,.38);transform:scale(var(--btn-sc,1));transition:transform .08s ease,filter .08s ease;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .92));filter:brightness(1.3);border-color:rgba(255,255,255,.78);box-shadow:0 0 16px rgba(255,255,255,.4)}' +
       '#omni-ios-mouse{position:fixed;inset:0;display:none;pointer-events:auto;touch-action:none;z-index:4}' +
       '#omni-ios-cursor{position:fixed;width:22px;height:22px;pointer-events:none;z-index:2147483642;left:50%;top:50%}' +
       '#omni-ios-mdock{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:5px 8px;background:rgba(15,23,42,.9);border:1px solid rgba(108,140,255,.6);border-radius:16px;pointer-events:auto}' +
@@ -359,7 +359,7 @@
       '#omni-edit-banner button{border:0;border-radius:10px;padding:4px 8px;font-size:11.5px;font-weight:700;color:#fff;background:#0f172a;cursor:pointer;flex:0 0 auto}' +
       '.omni-editing{outline:2px dashed #34d399!important;outline-offset:4px;background:rgba(16,185,129,.16)!important;border-radius:14px}' +
       '.omni-selected{outline:2.5px solid #facc15!important;outline-offset:2px;box-shadow:0 0 12px rgba(250,204,21,.75)!important}' +
-      '.omni-cbtn{position:fixed;z-index:2;min-width:50px;height:40px;padding:0 10px;border-radius:20px;border:2px solid rgba(255,255,255,.5);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:auto;touch-action:none;box-shadow:0 3px 12px rgba(0,0,0,.4);transform-origin:top left;transform:scale(var(--omni-sc,1));-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '.omni-cbtn{position:fixed;z-index:2;min-width:50px;height:40px;padding:0 11px;border-radius:20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.26);color:#f8fafc;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:auto;touch-action:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 4px 12px rgba(0,0,0,.35);transform-origin:top left;transform:scale(var(--omni-sc,1));-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-cbtn.omni-editing{z-index:4}' +
       '.omni-cbtn.active{transform:scale(calc(var(--omni-sc,1) * .92));filter:brightness(1.28);border-color:#fde047}' +
       '.omni-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;font-size:11.5px;font-weight:600;color:#fff;background:#1e293b;border:1px solid rgba(148,163,184,.45)}' +
@@ -384,10 +384,10 @@
         '<div id="omni-custom-layer"></div>' +
         '<div class="omni-left-ctrl" id="omni-left-host"></div>' +
         '<div class="omni-right-ctrl">' +
-          '<div class="omni-act-btn" data-k="ShiftLeft|Shift|16" style="background:rgba(124,58,237,.82)">Shift</div>' +
-          '<div class="omni-act-btn" data-k="Space| |32" style="background:rgba(5,150,105,.82)">Space</div>' +
-          '<div class="omni-act-btn" data-k="Escape|Escape|27" style="background:rgba(220,38,38,.84)">X / Esc</div>' +
-          '<div class="omni-act-btn" data-k="Enter|Enter|13" style="background:rgba(37,99,235,.88)">Z / OK</div>' +
+          '<div class="omni-act-btn" data-k="ShiftLeft|Shift|16" style="background:linear-gradient(180deg,rgba(139,92,246,.52),rgba(88,28,135,.64))">Shift</div>' +
+          '<div class="omni-act-btn" data-k="Space| |32" style="background:linear-gradient(180deg,rgba(16,185,129,.52),rgba(6,95,70,.64))">Space</div>' +
+          '<div class="omni-act-btn" data-k="Escape|Escape|27" style="background:linear-gradient(180deg,rgba(239,68,68,.55),rgba(153,27,27,.66))">X / Esc</div>' +
+          '<div class="omni-act-btn" data-k="Enter|Enter|13" style="background:linear-gradient(180deg,rgba(59,130,246,.58),rgba(29,78,216,.70))">Z / OK</div>' +
         '</div>' +
       '</div>' +
       '<div id="omni-ios-toast"></div>' +
@@ -430,23 +430,23 @@
           '</div>' +
         '</div>' +
         '<div class="op-row">' +
-          '<span class="op-lbl">📐 Kích thước</span>' +
-          '<input id="oc-scale" type="range" min="70" max="140" step="5" value="100">' +
-          '<span id="oc-scale-val" style="min-width:34px;text-align:right">100%</span>' +
+          '<span class="op-lbl">📐 Cỡ tổng thể</span>' +
+          '<input id="oc-scale" type="range" min="50" max="260" step="5" value="100">' +
+          '<span id="oc-scale-val" style="min-width:40px;text-align:right">100%</span>' +
         '</div>' +
         '<div class="op-row">' +
           '<span class="op-lbl">👁 Độ mờ nút</span>' +
           '<input id="oc-alpha" type="range" min="25" max="100" step="5" value="80">' +
-          '<span id="oc-alpha-val" style="min-width:34px;text-align:right">80%</span>' +
+          '<span id="oc-alpha-val" style="min-width:40px;text-align:right">80%</span>' +
         '</div>' +
         '<div class="op-row">' +
-          '<span class="op-lbl">🎛 Cỡ từng nút</span>' +
+          '<span class="op-lbl">🎛 Cỡ cụm/nút</span>' +
           '<select id="oc-btn-sz-sel" style="flex:1;min-width:110px"></select>' +
-          '<button class="op-btn warn" id="oc-btn-sz-rst" title="Đưa cỡ nút này về 100%" style="padding:5px 8px">↺</button>' +
+          '<button class="op-btn warn" id="oc-btn-sz-rst" title="Đưa cỡ cụm/nút này về 100%" style="padding:5px 8px">↺</button>' +
         '</div>' +
         '<div class="op-row">' +
-          '<input id="oc-btn-sz-rng" type="range" min="65" max="160" step="5" value="100">' +
-          '<span id="oc-btn-sz-val" style="min-width:38px;text-align:right">100%</span>' +
+          '<input id="oc-btn-sz-rng" type="range" min="50" max="260" step="5" value="100">' +
+          '<span id="oc-btn-sz-val" style="min-width:42px;text-align:right">100%</span>' +
         '</div>' +
         '<div class="op-row">' +
           '<button class="op-btn pri" id="oc-pre-rpg" style="flex:1">🎮 Chuẩn RPG</button>' +
@@ -536,22 +536,39 @@
       rightX: null,
       rightY: null,
       leftScale: 1.0,
-      actScales: { ShiftLeft: 1.0, Space: 1.0, Escape: 1.0, Enter: 1.0 }
+      rightScale: 1.0
     };
-    var layout = Object.assign({}, DEFAULT_LAYOUT, { actScales: Object.assign({}, DEFAULT_LAYOUT.actScales) });
+    var layout = Object.assign({}, DEFAULT_LAYOUT);
     try {
       var rawLay = localStorage.getItem(layoutStorageKey) || localStorage.getItem('omni_ios_layout_v1');
       if (rawLay) {
         var pLay = JSON.parse(rawLay);
         layout = Object.assign({}, DEFAULT_LAYOUT, pLay);
-        layout.actScales = Object.assign({}, DEFAULT_LAYOUT.actScales, (pLay && pLay.actScales) || {});
+        // Migrate old per-button right-pad scales into a single uniform cluster scale so buttons never overlap
+        if ((typeof pLay.rightScale !== 'number' || !isFinite(pLay.rightScale)) && pLay && pLay.actScales) {
+          var vals = Object.keys(pLay.actScales).map(function (k) { return parseFloat(pLay.actScales[k]); }).filter(function (n) { return isFinite(n) && n > 0; });
+          if (vals.length) {
+            layout.rightScale = Math.round((vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) * 100) / 100;
+          }
+        }
+        delete layout.actScales;
       }
     } catch (e) {}
     var editMode = false;
     var ctrlHeld = false;
     var skipHeld = false;
     var selectedBtnTarget = { kind: 'left', label: 'D-Pad' };
-    var clampBtnScale = function (v) { return Math.max(0.65, Math.min(1.6, Math.round((parseFloat(v) || 1.0) * 100) / 100)); };
+    var clampBtnScale = function (v) { return Math.max(0.5, Math.min(2.6, Math.round((parseFloat(v) || 1.0) * 100) / 100)); };
+    // Auto-compensate control size when a game uses a huge viewport (>960px, e.g. 1280x720 / 1920x1080)
+    // so controls never shrink into tiny dots!
+    function getAutoViewportScale(st) {
+      if (!isTouchMobile || !st) return 1.0;
+      var maxDim = Math.max(st.w || 0, st.h || 0);
+      return maxDim > 960 ? Math.min(2.4, maxDim / 844) : 1.0;
+    }
+    function getBaseCtrlScale(st) {
+      return clampBtnScale(layout.scale || 1.0) * getAutoViewportScale(st);
+    }
 
     // Per-game custom buttons store
     var btnsStorageKey = 'omni_ios_game_btns_v1_' + gameKey;
@@ -615,8 +632,9 @@
       var ins = getStageSafeInsets();
       var cIns = getControlEdgeInsets();
       var lsc = clampBtnScale(layout.leftScale || 1.0);
+      var rsc = clampBtnScale(layout.rightScale || 1.0);
       var lw = 136 * sc * lsc, lh = 136 * sc * lsc;
-      var rw = 125 * sc, rh = 125 * sc;
+      var rw = 125 * sc * rsc, rh = 125 * sc * rsc;
       var topH = ins.top + 46;
       var defLeft = {
         x: layout.leftX !== null ? Math.max(0, Math.min(st.w - lw, layout.leftX)) : cIns.left,
@@ -713,10 +731,12 @@
     function applyCtrlLayout() {
       var st = window.__omniStageSize();
       var ins = getStageSafeInsets();
-      var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0));
+      var sc = getBaseCtrlScale(st);
       var op = Math.max(0.25, Math.min(1.0, parseFloat(layout.opacity) || 0.8));
       var lsc = clampBtnScale(layout.leftScale || 1.0);
+      var rsc = clampBtnScale(layout.rightScale || 1.0);
       var effLeftSc = sc * lsc;
+      var effRightSc = sc * rsc;
       var topGuard = ins.top + 46;
 
       // Position #omni-ios-bar (freely dragged barX/barY or default safe top-left)
@@ -757,13 +777,11 @@
       leftHost.style.transformOrigin = layout.leftX === null ? 'bottom left' : 'top left';
       rightCtrl.style.transformOrigin = layout.rightX === null ? 'bottom right' : 'top left';
       leftHost.style.transform = 'scale(' + effLeftSc + ')';
-      rightCtrl.style.transform = 'scale(' + sc + ')';
+      rightCtrl.style.transform = 'scale(' + effRightSc + ')';
 
-      // Per-button scale for right action pad buttons (Shift, Space, X/Esc, Z/OK)
+      // Keep all 4 buttons inside the right cluster strictly uniform so they scale evenly & NEVER overlap!
       root.querySelectorAll('.omni-act-btn').forEach(function (ab) {
-        var code = (ab.dataset.k || '').split('|')[0];
-        var bsc = clampBtnScale((layout.actScales && layout.actScales[code]) || 1.0);
-        ab.style.setProperty('--btn-sc', String(bsc));
+        ab.style.setProperty('--btn-sc', '1');
       });
 
       // Default positions hug outer screen edges (outside the 4:3 game viewport on iPhone 13!);
@@ -786,8 +804,8 @@
       }
 
       if (layout.rightX !== null && layout.rightY !== null) {
-        var rw = (rightCtrl.offsetWidth || 125) * sc;
-        var rh = (rightCtrl.offsetHeight || 125) * sc;
+        var rw = (rightCtrl.offsetWidth || 125) * effRightSc;
+        var rh = (rightCtrl.offsetHeight || 125) * effRightSc;
         var rx = Math.max(0, Math.min(Math.max(0, st.w - rw), layout.rightX));
         var ry = Math.max(0, Math.min(Math.max(0, st.h - rh), layout.rightY));
         rightCtrl.style.left = rx + 'px';
@@ -1061,7 +1079,7 @@
       }
       btn.addEventListener('touchstart', function (e) {
         if (editMode) {
-          selectEditTarget({ kind: 'act', code: code, label: btn.textContent.trim() });
+          selectEditTarget({ kind: 'right', label: 'Cụm 4 nút' });
           return;
         }
         e.preventDefault(); e.stopPropagation();
@@ -1091,12 +1109,8 @@
         e.preventDefault(); e.stopPropagation();
         if (el === leftHost) {
           selectEditTarget({ kind: 'left', label: 'D-Pad' });
-        } else if (el === rightCtrl && e.target && e.target.closest) {
-          var hitAct = e.target.closest('.omni-act-btn');
-          if (hitAct) {
-            var hc = (hitAct.dataset.k || '').split('|')[0];
-            selectEditTarget({ kind: 'act', code: hc, label: hitAct.textContent.trim() });
-          }
+        } else if (el === rightCtrl) {
+          selectEditTarget({ kind: 'right', label: 'Cụm 4 nút' });
         }
         if (layout[xKey] === null || layout[yKey] === null) {
           var rc = el.getBoundingClientRect();
@@ -1124,7 +1138,7 @@
         var d = window.__omniToStageDelta(t.clientX - lx, t.clientY - ly);
         lx = t.clientX; ly = t.clientY;
         var st = window.__omniStageSize();
-        var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0)) * (el === leftHost ? clampBtnScale(layout.leftScale || 1.0) : 1.0);
+        var sc = getBaseCtrlScale(st) * (el === leftHost ? clampBtnScale(layout.leftScale || 1.0) : clampBtnScale(layout.rightScale || 1.0));
         var ew = (el.offsetWidth || 136) * sc;
         var eh = (el.offsetHeight || 136) * sc;
         // Free placement anywhere on screen!
@@ -1663,23 +1677,19 @@
 
     function encodeTarget(t) {
       if (!t || t.kind === 'left') return 'left';
-      if (t.kind === 'act') return 'act:' + t.code;
+      if (t.kind === 'right') return 'right';
       return 'custom:' + t.id;
     }
     function decodeTarget(val) {
       if (!val || val === 'left') return { kind: 'left', label: 'D-Pad' };
-      if (val.indexOf('act:') === 0) {
-        var code = val.slice(4);
-        var nm = { ShiftLeft: 'Shift', Space: 'Space', Escape: 'X / Esc', Enter: 'Z / OK' }[code] || code;
-        return { kind: 'act', code: code, label: nm };
-      }
+      if (val === 'right') return { kind: 'right', label: 'Cụm 4 nút' };
       var id = val.slice(7);
       var b = gameBtns.buttons.find(function (it) { return it.id === id; });
       return b ? { kind: 'custom', id: b.id, label: b.label } : { kind: 'left', label: 'D-Pad' };
     }
     function getTargetScale(t) {
       if (!t || t.kind === 'left') return clampBtnScale(layout.leftScale || 1.0);
-      if (t.kind === 'act') return clampBtnScale((layout.actScales && layout.actScales[t.code]) || 1.0);
+      if (t.kind === 'right') return clampBtnScale(layout.rightScale || 1.0);
       var b = gameBtns.buttons.find(function (it) { return it.id === t.id; });
       return b ? clampBtnScale(b.scale || 1.0) : 1.0;
     }
@@ -1688,9 +1698,8 @@
       if (!t || t.kind === 'left') {
         layout.leftScale = s;
         saveLayout();
-      } else if (t.kind === 'act') {
-        layout.actScales = layout.actScales || {};
-        layout.actScales[t.code] = s;
+      } else if (t.kind === 'right') {
+        layout.rightScale = s;
         saveLayout();
       } else {
         var b = gameBtns.buttons.find(function (it) { return it.id === t.id; });
@@ -1701,13 +1710,13 @@
     }
     function refreshSelectedHighlight() {
       leftHost.classList.remove('omni-selected');
+      rightCtrl.classList.remove('omni-selected');
       root.querySelectorAll('.omni-act-btn,.omni-cbtn').forEach(function (el) { el.classList.remove('omni-selected'); });
       if (!editMode || !selectedBtnTarget) return;
       if (selectedBtnTarget.kind === 'left') {
         leftHost.classList.add('omni-selected');
-      } else if (selectedBtnTarget.kind === 'act') {
-        var ab = root.querySelector('.omni-act-btn[data-k^="' + selectedBtnTarget.code + '|"]');
-        if (ab) ab.classList.add('omni-selected');
+      } else if (selectedBtnTarget.kind === 'right') {
+        rightCtrl.classList.add('omni-selected');
       } else if (selectedBtnTarget.kind === 'custom') {
         var cb = customLayer.querySelector('.omni-cbtn[data-bid="' + selectedBtnTarget.id + '"]');
         if (cb) cb.classList.add('omni-selected');
@@ -1718,11 +1727,8 @@
       var prev = encodeTarget(selectedBtnTarget);
       ocBtnSzSel.innerHTML = '';
       var fixed = [
-        ['left', 'D-Pad / Joystick'],
-        ['act:Enter', 'Z / OK'],
-        ['act:Escape', 'X / Esc'],
-        ['act:Space', 'Space'],
-        ['act:ShiftLeft', 'Shift']
+        ['left', 'D-Pad / Joystick (Cả cụm)'],
+        ['right', 'Cụm 4 nút (Z / X / Space / Shift)']
       ];
       fixed.forEach(function (f) {
         var o = document.createElement('option');
@@ -1861,13 +1867,13 @@
       bumpIdleFade();
     }
     function resetLayout() {
-      layout = Object.assign({}, DEFAULT_LAYOUT, { actScales: Object.assign({}, DEFAULT_LAYOUT.actScales) });
+      layout = Object.assign({}, DEFAULT_LAYOUT);
       gameBtns.buttons.forEach(function (b) { b.scale = 1.0; });
       saveGameBtns();
       saveLayout();
       applyCtrlLayout();
       syncCfgUi();
-      showToast('↺ Đã đặt lại vị trí, kích thước (tất cả nút) và độ mờ mặc định.', 1800);
+      showToast('↺ Đã đặt lại vị trí, kích thước (tất cả cụm/nút) và độ mờ mặc định.', 1800);
     }
     root.querySelector('#oc-edit').onclick = function () { setEditMode(true); };
     root.querySelector('#oc-reset').onclick = resetLayout;
@@ -1889,7 +1895,7 @@
 
     function defaultCustomPos(idx, existingList) {
       var st = window.__omniStageSize();
-      var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0));
+      var sc = getBaseCtrlScale(st);
       var bw = 66 * sc, bh = 40 * sc;
       var occupied = [];
       (existingList || gameBtns.buttons).forEach(function (it) {
@@ -1902,7 +1908,7 @@
 
     function tidyCustomButtons() {
       var st = window.__omniStageSize();
-      var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0));
+      var sc = getBaseCtrlScale(st);
       var bw = 66 * sc, bh = 40 * sc;
       var occupied = [];
       gameBtns.buttons.forEach(function (b) {
@@ -2008,7 +2014,7 @@
           var d = window.__omniToStageDelta(t.clientX - lx, t.clientY - ly);
           lx = t.clientX; ly = t.clientY;
           var st = window.__omniStageSize();
-          var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0)) * clampBtnScale(b.scale || 1.0);
+          var sc = getBaseCtrlScale(st) * clampBtnScale(b.scale || 1.0);
           var bw = (el.offsetWidth || 60) * sc;
           var bh = (el.offsetHeight || 40) * sc;
           // Free placement anywhere on screen once user drags it!

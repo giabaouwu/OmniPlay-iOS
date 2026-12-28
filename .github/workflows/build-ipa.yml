@@ -25,7 +25,7 @@ jobs:
           fi
           xcodegen generate
           BUILD_VER="$(date -u +%Y%m%d%H%M)"
-          SHORT_VER="1.4.${GITHUB_RUN_NUMBER:-0}"
+          SHORT_VER="2.0.${GITHUB_RUN_NUMBER:-0}"
           echo "Building OmniPlayRPG v${SHORT_VER} (CFBundleVersion=${BUILD_VER}) — in-place upgrade safe!"
           xcodebuild \
             -project OmniPlayRPG.xcodeproj \

@@ -43,6 +43,9 @@ private final class OmniGradientView: UIView {
 
 // MARK: - Root Tab Bar (OLED iOS 15+ Appearance tuned for iPhone 13)
 final class MainTabViewController: UITabBarController {
+    override var childForStatusBarHidden: UIViewController? { presentedViewController ?? selectedViewController }
+    override var childForHomeIndicatorAutoHidden: UIViewController? { presentedViewController ?? selectedViewController }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .dark
@@ -76,7 +79,7 @@ final class MainTabViewController: UITabBarController {
     private func makeNav(root: UIViewController, title: String, icon: String, tag: Int) -> UINavigationController {
         let nav = UINavigationController(rootViewController: root)
         nav.tabBarItem = UITabBarItem(title: title, image: UIImage(systemName: icon), tag: tag)
-        nav.navigationBar.prefersLargeTitles = true
+        nav.navigationBar.prefersLargeTitles = false
         let navApp = UINavigationBarAppearance()
         navApp.configureWithDefaultBackground()
         navApp.backgroundColor = OmniTheme.bg.withAlphaComponent(0.90)
@@ -408,7 +411,8 @@ final class LocalLibraryViewController: UITableViewController, UIDocumentPickerD
         tableView.estimatedRowHeight = 218
         tableView.rowHeight = UITableView.automaticDimension
         tableView.register(OmniGameCardCell.self, forCellReuseIdentifier: OmniGameCardCell.reuseId)
-        tableView.contentInset = UIEdgeInsets(top: 2, left: 0, bottom: 28, right: 0)
+        tableView.contentInset = UIEdgeInsets(top: 6, left: 0, bottom: 108, right: 0)
+        tableView.scrollIndicatorInsets = UIEdgeInsets(top: 0, left: 0, bottom: 88, right: 0)
 
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
@@ -427,6 +431,14 @@ final class LocalLibraryViewController: UITableViewController, UIDocumentPickerD
 
         buildHeaderCard()
         reloadGames()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let hdr = tableView.tableHeaderView, hdr.frame.width != tableView.bounds.width, tableView.bounds.width > 0 {
+            hdr.frame.size.width = tableView.bounds.width
+            tableView.tableHeaderView = hdr
+        }
     }
 
     private func buildHeaderCard() {
@@ -561,7 +573,7 @@ final class LocalLibraryViewController: UITableViewController, UIDocumentPickerD
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let player = PlayerViewController(localGame: filteredGames[indexPath.row])
-        present(player, animated: true)
+        (tabBarController ?? self).present(player, animated: true)
     }
 }
 
@@ -605,7 +617,8 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         tableView.estimatedRowHeight = 218
         tableView.rowHeight = UITableView.automaticDimension
         tableView.register(OmniGameCardCell.self, forCellReuseIdentifier: OmniGameCardCell.reuseId)
-        tableView.contentInset = UIEdgeInsets(top: 2, left: 0, bottom: 28, right: 0)
+        tableView.contentInset = UIEdgeInsets(top: 6, left: 0, bottom: 108, right: 0)
+        tableView.scrollIndicatorInsets = UIEdgeInsets(top: 0, left: 0, bottom: 88, right: 0)
 
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
@@ -625,6 +638,14 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
 
         buildHeaderCard()
         fetchRemoteGames()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let hdr = tableView.tableHeaderView, hdr.frame.width != tableView.bounds.width, tableView.bounds.width > 0 {
+            hdr.frame.size.width = tableView.bounds.width
+            tableView.tableHeaderView = hdr
+        }
     }
 
     private func buildHeaderCard() {
@@ -882,7 +903,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         let g = filteredGames[indexPath.row]
         let path = g.mode == "stream" ? "/remote_stream.html?id=\(g.id)" : "/play/\(g.id)/"
         if let u = URL(string: "\(serverBaseURL)\(path)") {
-            present(PlayerViewController(remoteURL: u), animated: true)
+            (tabBarController ?? self).present(PlayerViewController(remoteURL: u), animated: true)
         }
     }
 }
