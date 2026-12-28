@@ -11,6 +11,8 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
     private var webView: WKWebView!
     private var forcedOrientationMask: UIInterfaceOrientationMask = .landscapeRight
     private var didAutoRotate = false
+    private let hapticLight = UIImpactFeedbackGenerator(style: .light)
+    private let hapticMed = UIImpactFeedbackGenerator(style: .medium)
 
     init(localGame: LocalRpgGame) {
         self.localGame = localGame
@@ -86,6 +88,8 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        hapticLight.prepare()
+        hapticMed.prepare()
 
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -101,13 +105,19 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
         }
 
         webView = WKWebView(frame: view.bounds, configuration: config)
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.translatesAutoresizingMaskIntoConstraints = false
         webView.isOpaque = false
         webView.backgroundColor = .black
         webView.scrollView.backgroundColor = .black
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
         view.addSubview(webView)
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: view.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
 
         if let game = localGame {
             let startStr = game.engine == .rm2k
@@ -133,6 +143,14 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
                 return
             case "orientation_auto":
                 applyOrientation(.allButUpsideDown)
+                return
+            case "haptic_light":
+                hapticLight.impactOccurred()
+                hapticLight.prepare()
+                return
+            case "haptic_med":
+                hapticMed.impactOccurred()
+                hapticMed.prepare()
                 return
             default:
                 if forcedOrientationMask != .allButUpsideDown {

@@ -117,6 +117,16 @@
     return { dx: dx, dy: dy };
   };
 
+  var hapticEnabled = localStorage.getItem('omni_ios_haptic') !== '0';
+  function triggerHaptic(style) {
+    if (!hapticEnabled) return;
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.omniNav) {
+      try { window.webkit.messageHandlers.omniNav.postMessage(style === 'med' ? 'haptic_med' : 'haptic_light'); } catch (e) {}
+    } else if (navigator && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate(style === 'med' ? 14 : 8); } catch (e) {}
+    }
+  }
+
   var activeKeySources = {};
   var activeKeyMeta = {};
   function sendKey(code, key, keyCode, down) {
@@ -279,6 +289,11 @@
       '.omni-joy-base{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(15,23,42,.48),rgba(9,13,22,.72));border:2px solid rgba(96,165,250,.55);position:relative;box-shadow:inset 0 0 16px rgba(0,0,0,.45)}' +
       '.omni-joy-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#93c5fd,#2563eb);border:1.5px solid rgba(255,255,255,.5);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(37,99,235,.55)}' +
       '.omni-right-ctrl{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:58px 58px;gap:9px;pointer-events:auto;touch-action:none;opacity:.84;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '.omni-right-ctrl.vn-mode .omni-act-btn[data-k^="ShiftLeft|"],.omni-right-ctrl.vn-mode .omni-act-btn[data-k^="Space|"]{display:none!important}' +
+      '#omni-more-menu{position:fixed;z-index:2147483643;top:52px;left:12px;display:none;flex-wrap:wrap;gap:6px;max-width:min(360px,calc(100% - 24px));padding:8px;border-radius:16px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.45);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:auto}' +
+      '#omni-more-menu.open{display:flex}' +
+      '#omni-more-menu button{border:0;border-radius:11px;padding:7px 11px;font-size:12px;font-weight:600;color:#f1f5f9;background:rgba(30,41,59,.92);cursor:pointer;white-space:nowrap}' +
+      '#omni-more-menu button.on{background:#2563eb;color:#fff}' +
       '.omni-act-btn{width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 5px 14px rgba(0,0,0,.42);transform:scale(var(--btn-sc,1));-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .9));filter:brightness(1.28);box-shadow:0 0 16px rgba(255,255,255,.45)}' +
       '#omni-ios-mouse{position:fixed;inset:0;display:none;pointer-events:auto;touch-action:none;z-index:4}' +
@@ -400,6 +415,14 @@
           '<span id="oc-btn-sz-val" style="min-width:38px;text-align:right">100%</span>' +
         '</div>' +
         '<div class="op-row">' +
+          '<button class="op-btn pri" id="oc-pre-rpg" style="flex:1">🎮 Chuẩn RPG</button>' +
+          '<button class="op-btn" id="oc-pre-vn" style="flex:1">📖 Visual Novel (Gọn)</button>' +
+        '</div>' +
+        '<div class="op-row">' +
+          '<button class="op-btn ok" id="oc-haptic" style="flex:1">📳 Rung phản hồi: BẬT</button>' +
+          '<button class="op-btn" id="oc-zoom" style="flex:1">🔍 Khung: Fit</button>' +
+        '</div>' +
+        '<div class="op-row">' +
           '<button class="op-btn pri" id="oc-edit" style="flex:1">✋ Kéo thả vị trí nút</button>' +
           '<button class="op-btn warn" id="oc-reset">↺ Mặc định</button>' +
         '</div>' +
@@ -428,23 +451,29 @@
         '</div>' +
         '</div>' +
       '</div>' +
+      '<div id="omni-more-menu">' +
+        '<button id="ob-style">➕ 4 Nút</button>' +
+        '<button id="ob-mouse">🖱 Chuột ảo</button>' +
+        '<button id="ob-kbd">⌨️ Phím tắt</button>' +
+        '<button id="ob-rot">🔄 Ngang</button>' +
+        '<button id="ob-fs">⛶ Toàn màn</button>' +
+        '<button id="ob-zoom">🔍 Khung: Fit</button>' +
+      '</div>' +
       '<div id="omni-ios-bar">' +
         '<button id="ob-col">‹</button>' +
         '<button id="ob-pad" class="on">🎮</button>' +
-        '<button id="ob-style">➕ 4 Nút</button>' +
-        '<button id="ob-mouse">🖱</button>' +
-        '<button id="ob-rot">🔄 Ngang</button>' +
-        '<button id="ob-fs">⛶</button>' +
+        '<button id="ob-skip" title="Giữ Ctrl bỏ thoại">⏩</button>' +
         '<button id="ob-audio" class="on">🔊</button>' +
-        '<button id="ob-kbd">⌨️</button>' +
-        '<button id="ob-cfg">⚙️</button>' +
         '<button id="ob-spd">1×</button>' +
-        '<button id="ob-cheat" class="cheat">🪄 Cheat</button>' +
+        '<button id="ob-cheat" class="cheat">🪄</button>' +
+        '<button id="ob-cfg">⚙️</button>' +
+        '<button id="ob-more">⋯</button>' +
         '<button id="ob-home" class="home">🏠</button>' +
       '</div>';
     document.body.appendChild(root);
 
     var bar = root.querySelector('#omni-ios-bar');
+    var moreMenu = root.querySelector('#omni-more-menu');
     var pad = root.querySelector('#omni-ios-pad');
     var leftHost = root.querySelector('#omni-left-host');
     var rightCtrl = root.querySelector('.omni-right-ctrl');
@@ -457,7 +486,10 @@
     var editBanner = root.querySelector('#omni-edit-banner');
     var toastTimer = null;
 
+    var gameKey = String(cfg.gameId || (location.pathname + location.search)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+    var layoutStorageKey = 'omni_ios_layout_v2_' + gameKey;
     var DEFAULT_LAYOUT = {
+      preset: 'rpg', // 'rpg' | 'vn'
       scale: 1.0,
       opacity: 0.8,
       leftX: null,
@@ -469,7 +501,7 @@
     };
     var layout = Object.assign({}, DEFAULT_LAYOUT, { actScales: Object.assign({}, DEFAULT_LAYOUT.actScales) });
     try {
-      var rawLay = localStorage.getItem('omni_ios_layout_v1');
+      var rawLay = localStorage.getItem(layoutStorageKey) || localStorage.getItem('omni_ios_layout_v1');
       if (rawLay) {
         var pLay = JSON.parse(rawLay);
         layout = Object.assign({}, DEFAULT_LAYOUT, pLay);
@@ -478,11 +510,11 @@
     } catch (e) {}
     var editMode = false;
     var ctrlHeld = false;
+    var skipHeld = false;
     var selectedBtnTarget = { kind: 'left', label: 'D-Pad' };
     var clampBtnScale = function (v) { return Math.max(0.65, Math.min(1.6, Math.round((parseFloat(v) || 1.0) * 100) / 100)); };
 
     // Per-game custom buttons store
-    var gameKey = String(cfg.gameId || (location.pathname + location.search)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
     var btnsStorageKey = 'omni_ios_game_btns_v1_' + gameKey;
     var gameBtns = { initialized: false, buttons: [] };
     try {
@@ -610,7 +642,7 @@
     }
 
     function saveLayout() {
-      try { localStorage.setItem('omni_ios_layout_v1', JSON.stringify(layout)); } catch (e) {}
+      try { localStorage.setItem(layoutStorageKey, JSON.stringify(layout)); } catch (e) {}
     }
 
     function applyCtrlLayout() {
@@ -622,12 +654,19 @@
       var effLeftSc = sc * lsc;
       var topGuard = ins.top + 46;
 
-      // Apply rotated-aware safe-area margins to top bar, toast & edit banner
+      // Apply rotated-aware safe-area margins to top bar, more menu, toast & edit banner
       bar.style.top = ins.top + 'px';
       bar.style.left = ins.left + 'px';
-      bar.style.maxWidth = Math.max(180, st.w - ins.left - ins.right) + 'px';
+      var hudReserve = (cfg.isRemoteStream && st.w >= 560) ? 154 : 0;
+      bar.style.maxWidth = Math.max(160, st.w - ins.left - ins.right - hudReserve) + 'px';
+      moreMenu.style.top = (ins.top + 40) + 'px';
+      moreMenu.style.left = ins.left + 'px';
       toastEl.style.top = (ins.top + 42) + 'px';
       editBanner.style.top = (ins.top + 42) + 'px';
+
+      var isVn = (layout.preset === 'vn');
+      leftHost.style.display = isVn ? 'none' : '';
+      rightCtrl.classList.toggle('vn-mode', isVn);
 
       leftHost.style.opacity = String(op);
       rightCtrl.style.opacity = String(op);
@@ -697,9 +736,10 @@
           var by = isFinite(rawY) ? Math.max(minBy, Math.min(maxBy, rawY)) : NaN;
 
           var rect = { x: bx, y: by, w: bw, h: bh };
-          // Overlap Guard: never allow custom buttons to sit over default D-Pad or Z/X/Space/Shift during play!
+          // Overlap Guard: never allow custom buttons to stack on each other OR over default D-Pad / Z-X / top bar!
+          var hitOther = placedRects.some(function (pr) { return rectsOverlap(rect, pr, 4); });
           var badPos = !isFinite(bx) || !isFinite(by) ||
-            (!editMode && (rectsOverlap(rect, res.leftCtrl, 4) || rectsOverlap(rect, res.rightCtrl, 4) || rectsOverlap(rect, res.topBar, 0)));
+            (!editMode && (hitOther || rectsOverlap(rect, res.leftCtrl, 4) || rectsOverlap(rect, res.rightCtrl, 4) || rectsOverlap(rect, res.topBar, 0)));
           if (badPos) {
             var safe = findSafeCustomPos(placedRects, bw, bh, st, sc);
             bx = safe.x;
@@ -725,6 +765,7 @@
     function stopAndBlock(e) { e.preventDefault(); e.stopPropagation(); }
     ['touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'pointermove', 'click', 'keydown', 'keyup'].forEach(function (ev) {
       bar.addEventListener(ev, stopEvt, false);
+      moreMenu.addEventListener(ev, stopEvt, false);
       toastEl.addEventListener(ev, stopEvt, false);
       kbdPanel.addEventListener(ev, stopEvt, false);
       cfgPanel.addEventListener(ev, stopEvt, false);
@@ -940,6 +981,7 @@
         if (heldTouchId === null && (now - lastReleaseAt >= 90) && e.changedTouches.length > 0) {
           heldTouchId = e.changedTouches[0].identifier;
           btn.classList.add('active');
+          triggerHaptic('med');
           sendKeySource(srcId, code, key, kc, true);
         }
       }, { passive: false });
@@ -1034,6 +1076,7 @@
           // 90ms anti-bounce on re-pressing the exact same direction right after lifting
           if (now - lastDirReleaseAt[k] < 90) return;
           dirState[k] = true;
+          triggerHaptic('light');
           sendKeySource('dpad', keyMap[k][0], keyMap[k][0], keyMap[k][1], true);
         } else {
           dirState[k] = false;
@@ -1191,16 +1234,116 @@
     // Top bar actions
     var colBtn = root.querySelector('#ob-col');
     var padBtn = root.querySelector('#ob-pad');
+    var skipBtn = root.querySelector('#ob-skip');
     var styleBtn = root.querySelector('#ob-style');
     var mouseBtn = root.querySelector('#ob-mouse');
     var rotBtn = root.querySelector('#ob-rot');
     var fsBtn = root.querySelector('#ob-fs');
+    var zoomBtn = root.querySelector('#ob-zoom');
     var audioBtn = root.querySelector('#ob-audio');
     var kbdBtn = root.querySelector('#ob-kbd');
     var cfgBtn = root.querySelector('#ob-cfg');
+    var moreBtn = root.querySelector('#ob-more');
     var spdBtn = root.querySelector('#ob-spd');
     var cheatBtn = root.querySelector('#ob-cheat');
     var homeBtn = root.querySelector('#ob-home');
+    var ocZoomBtn = root.querySelector('#oc-zoom');
+    var ocHapticBtn = root.querySelector('#oc-haptic');
+    var ocPreRpg = root.querySelector('#oc-pre-rpg');
+    var ocPreVn = root.querySelector('#oc-pre-vn');
+
+    var webZoomMode = localStorage.getItem('omni_ios_vzoom') || 'fit';
+    function zoomLabel(m) {
+      return m === 'zoom115' ? '🔍 Khung: 115%' : (m === 'fill' ? '🔍 Khung: Fill' : '🔍 Khung: Fit');
+    }
+    function syncZoomUi() {
+      var m = (typeof window.__omniGetVideoZoom === 'function') ? window.__omniGetVideoZoom() : webZoomMode;
+      var lbl = zoomLabel(m);
+      if (zoomBtn) zoomBtn.textContent = lbl;
+      if (ocZoomBtn) ocZoomBtn.textContent = lbl;
+    }
+    function cycleZoom() {
+      var next;
+      if (typeof window.__omniCycleVideoZoom === 'function') {
+        next = window.__omniCycleVideoZoom();
+      } else {
+        next = webZoomMode === 'fit' ? 'zoom115' : (webZoomMode === 'zoom115' ? 'fill' : 'fit');
+        webZoomMode = next;
+        try { localStorage.setItem('omni_ios_vzoom', next); } catch (e) {}
+        var gc = document.getElementById('GameCanvas') || document.querySelector('canvas');
+        if (gc) {
+          gc.style.transformOrigin = 'center center';
+          gc.style.transform = next === 'zoom115' ? 'scale(1.15)' : (next === 'fill' ? 'scale(1.33)' : '');
+        }
+      }
+      syncZoomUi();
+      showToast(next === 'zoom115' ? '🔍 Đã phóng to 115% (giữ đúng tỷ lệ).' : (next === 'fill' ? '🔍 Chế độ lấp đầy màn hình (Fill).' : '🔍 Đã đưa về vừa khung (Fit 100%).'), 1700);
+    }
+    if (zoomBtn) zoomBtn.onclick = function () { cycleZoom(); moreMenu.classList.remove('open'); moreBtn.classList.remove('on'); };
+    if (ocZoomBtn) ocZoomBtn.onclick = cycleZoom;
+    syncZoomUi();
+
+    function syncHapticUi() {
+      if (!ocHapticBtn) return;
+      ocHapticBtn.textContent = hapticEnabled ? '📳 Rung phản hồi: BẬT' : '📴 Rung phản hồi: TẮT';
+      ocHapticBtn.className = 'op-btn ' + (hapticEnabled ? 'ok' : '');
+    }
+    if (ocHapticBtn) {
+      ocHapticBtn.onclick = function () {
+        hapticEnabled = !hapticEnabled;
+        try { localStorage.setItem('omni_ios_haptic', hapticEnabled ? '1' : '0'); } catch (e) {}
+        if (hapticEnabled) triggerHaptic('med');
+        syncHapticUi();
+      };
+    }
+    syncHapticUi();
+
+    function syncPresetUi() {
+      var isVn = (layout.preset === 'vn');
+      if (ocPreRpg) ocPreRpg.className = 'op-btn ' + (!isVn ? 'pri' : '');
+      if (ocPreVn) ocPreVn.className = 'op-btn ' + (isVn ? 'pri' : '');
+    }
+    if (ocPreRpg) {
+      ocPreRpg.onclick = function () {
+        layout.preset = 'rpg';
+        saveLayout();
+        applyCtrlLayout();
+        syncPresetUi();
+        showToast('🎮 Đã chuyển bố cục game này sang Chuẩn RPG (đầy đủ nút).', 1800);
+      };
+    }
+    if (ocPreVn) {
+      ocPreVn.onclick = function () {
+        layout.preset = 'vn';
+        saveLayout();
+        applyCtrlLayout();
+        syncPresetUi();
+        showToast('📖 Đã chuyển sang chế độ Visual Novel (chỉ giữ Z/X gọn gàng).', 1900);
+      };
+    }
+    syncPresetUi();
+
+    if (skipBtn) {
+      skipBtn.onclick = function () {
+        skipHeld = !skipHeld;
+        skipBtn.classList.toggle('on', skipHeld);
+        triggerHaptic('med');
+        sendKeySource('bar_skip', 'ControlLeft', 'Control', 17, skipHeld);
+        showToast(skipHeld ? '⏩ Đang giữ Ctrl (tua nhanh thoại).' : '⏸ Đã thả Ctrl bỏ thoại.', 1400);
+      };
+    }
+
+    if (moreBtn) {
+      moreBtn.onclick = function () {
+        var show = !moreMenu.classList.contains('open');
+        moreMenu.classList.toggle('open', show);
+        moreBtn.classList.toggle('on', show);
+        if (show) {
+          cfgPanel.classList.remove('open'); cfgBtn.classList.remove('on');
+          kbdPanel.classList.remove('open'); kbdBtn.classList.remove('on');
+        }
+      };
+    }
 
     if (cfg.isRemoteStream) {
       spdBtn.style.display = 'none';
@@ -1212,7 +1355,9 @@
     colBtn.onclick = function () {
       barCollapsed = !barCollapsed;
       colBtn.textContent = barCollapsed ? '› 🎮' : '‹';
-      [padBtn, styleBtn, mouseBtn, rotBtn, fsBtn, audioBtn, kbdBtn, cfgBtn, spdBtn, cheatBtn, homeBtn].forEach(function (b) {
+      if (barCollapsed) { moreMenu.classList.remove('open'); moreBtn.classList.remove('on'); }
+      [padBtn, skipBtn, audioBtn, spdBtn, cheatBtn, cfgBtn, moreBtn, homeBtn].forEach(function (b) {
+        if (!b) return;
         if (cfg.isRemoteStream && b === spdBtn) return;
         if (!cfg.isRemoteStream && b === audioBtn) return;
         b.style.display = barCollapsed ? 'none' : '';
@@ -1240,6 +1385,8 @@
     var okInput = root.querySelector('#ok-input');
     var okCtrlBtn = root.querySelector('#ok-ctrl-hold');
     kbdBtn.onclick = function () {
+      moreMenu.classList.remove('open');
+      if (moreBtn) moreBtn.classList.remove('on');
       var show = !kbdPanel.classList.contains('open');
       kbdPanel.classList.toggle('open', show);
       cfgPanel.classList.remove('open');
@@ -1440,9 +1587,14 @@
       ocAlphaVal.textContent = opPct + '%';
       populateBtnSizeSelect();
       syncPerBtnSizeUi();
+      syncZoomUi();
+      syncHapticUi();
+      syncPresetUi();
     }
 
     cfgBtn.onclick = function () {
+      moreMenu.classList.remove('open');
+      if (moreBtn) moreBtn.classList.remove('on');
       var show = !cfgPanel.classList.contains('open');
       cfgPanel.classList.toggle('open', show);
       kbdPanel.classList.remove('open');
@@ -1630,10 +1782,12 @@
           if (b.toggle) {
             held = !held;
             el.classList.toggle('active', held);
+            triggerHaptic('med');
             sendKeySource(srcId, b.code, b.key, b.keyCode, held);
           } else if (pressTid === null && (performance.now() - lastReleaseAt >= 90)) {
             pressTid = t.identifier;
             el.classList.add('active');
+            triggerHaptic('med');
             sendKeySource(srcId, b.code, b.key, b.keyCode, true);
           }
         }, { passive: false });
