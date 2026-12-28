@@ -122,6 +122,9 @@
       slot: '',
       invKind: 'items',
       varKind: 'vars',     // vars | sw
+      backups: [],
+      bakLoading: false,
+      bakLoaded: false,
       pending: { gold: null, items: {}, weapons: {}, armors: {}, actors: {}, switches: {}, variables: {} }
     }
   };
@@ -544,7 +547,8 @@
         ['rc_quick', '💰 Tiền & Nhanh'],
         ['rc_inv', '🎒 Vật phẩm & Đồ'],
         ['rc_party', '🦸 Nhân vật'],
-        ['rc_vars', '🔢 Biến & Công tắc']
+        ['rc_vars', '🔢 Biến & Công tắc'],
+        ['rc_bak', '🗂 Sao lưu']
       ];
     }
     if (mode === 'RM') {
@@ -1677,6 +1681,9 @@
         case 'rcReload': rcLoadState(S.rc.slot); return;
         case 'rcSave': rcSavePatch(); return;
         case 'rcRestore': rcRestoreBackup(); return;
+        case 'rcBackupNow': rcCreateBackupNow(); return;
+        case 'rcReloadBackups': rcLoadBackups(); return;
+        case 'rcRestoreHist': rcRestoreHistory(v); return;
         case 'rcF12': rcSendF12Reload(); return;
         case 'rcInvKind': S.rc.invKind = v; S.page = 0; break;
         case 'rcVarKind': S.rc.varKind = v; S.page = 0; break;
@@ -2276,6 +2283,7 @@
         (S.rc.saving ? '⏳ Đang lưu…' : ('💾 Lưu Cheat' + (pendingCnt ? ' (' + pendingCnt + ')' : ''))) +
       '</button>' +
       (d.hasBackup ? '<button class="btn red" data-a="rcRestore">↩ Khôi phục gốc</button>' : '') +
+      '<button class="btn pri" data-a="rcBackupNow">📸 Backup</button>' +
       '<button class="btn warn" data-a="rcF12">⌨️ F12 Reload</button>' +
       '<span style="font-size:11px;color:#94a3b8;width:100%">Sau khi bấm <b>Lưu Cheat</b> (tự sao lưu <code>.omnibak</code>), hãy Load lại ô Save hoặc bấm <b>F12 → Continue</b> trong game để áp dụng ngay!</span>' +
     '</div>';
@@ -2283,6 +2291,7 @@
     if (tab === 'rc_inv') return h + renderRemoteInv(d);
     if (tab === 'rc_party') return h + renderRemoteParty(d);
     if (tab === 'rc_vars') return h + renderRemoteVars(d);
+    if (tab === 'rc_bak') return h + renderRemoteBackups();
     return h + renderRemoteQuick(d);
   }
 
@@ -2477,6 +2486,129 @@
         }
       });
     }
+    h += '</div>';
+    return h;
+  }
+
+  function rcBackupsApiUrl() {
+    var cfg = window.__OMNI_CONFIG || {};
+    if (cfg.backupsApiUrl) return cfg.backupsApiUrl;
+    var cheat = cfg.cheatApiUrl || '';
+    return cheat ? cheat.replace('/api/remote/cheat/', '/api/remote/backups/') : '';
+  }
+
+  function rcLoadBackups() {
+    var base = rcBackupsApiUrl();
+    if (!base) return;
+    S.rc.bakLoading = true;
+    S.rc.bakLoaded = true;
+    if (S.open) render(false);
+    fetch(base, { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        S.rc.bakLoading = false;
+        S.rc.backups = (res && Array.isArray(res.backups)) ? res.backups : [];
+        if (S.open) render(false);
+      })
+      .catch(function (err) {
+        S.rc.bakLoading = false;
+        showToast('Lỗi đọc lịch sử sao lưu: ' + err.message);
+        if (S.open) render(false);
+      });
+  }
+
+  function rcCreateBackupNow() {
+    var base = rcBackupsApiUrl();
+    if (!base) return;
+    fetch(base, { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) {
+          showToast('Lỗi tạo sao lưu: ' + ((res && res.error) || 'Không rõ'));
+          return;
+        }
+        S.rc.backups = Array.isArray(res.backups) ? res.backups : S.rc.backups;
+        S.rc.bakLoaded = true;
+        if (res.created > 0) {
+          showToast('📸 Đã sao lưu ' + res.created + ' file Save mới vào .omni_backups!');
+        } else if (res.skipped > 0) {
+          showToast('✓ Save hiện tại giống hệt bản sao lưu mới nhất (không tạo trùng).');
+        } else {
+          showToast('Chưa có file Save nào để sao lưu.');
+        }
+        if (S.open) render(false);
+      })
+      .catch(function (err) {
+        showToast('Lỗi kết nối Laptop: ' + err.message);
+      });
+  }
+
+  function rcRestoreHistory(backupFile) {
+    var base = rcBackupsApiUrl();
+    if (!base || !backupFile || S.rc.saving) return;
+    S.rc.saving = true;
+    render(false);
+    fetch(base + '/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ file: backupFile })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        S.rc.saving = false;
+        if (!res || !res.ok) {
+          showToast('Lỗi khôi phục: ' + ((res && res.error) || 'Không rõ'));
+        } else {
+          S.rc.data = res;
+          S.rc.slot = res.currentSlot || S.rc.slot;
+          S.rc.backups = Array.isArray(res.backups) ? res.backups : S.rc.backups;
+          rcResetPending();
+          showToast('↩ Đã khôi phục bản sao lưu! Hãy bấm F12 → Continue trong game để nạp lại.');
+        }
+        if (S.open) render(false);
+      })
+      .catch(function (err) {
+        S.rc.saving = false;
+        showToast('Lỗi kết nối Laptop: ' + err.message);
+        if (S.open) render(false);
+      });
+  }
+
+  function rcReasonLabel(r) {
+    if (r === 'auto') return '🤖 Tự động khi mở';
+    if (r === 'pre-restore') return '🛡 Trước khôi phục';
+    return '📸 Thủ công';
+  }
+
+  function renderRemoteBackups() {
+    if (!S.rc.bakLoaded && !S.rc.bakLoading) {
+      setTimeout(function () { rcLoadBackups(); }, 0);
+      return '<div class="card"><div class="note">⏳ Đang tải lịch sử sao lưu từ Laptop…</div></div>';
+    }
+    var baks = S.rc.backups || [];
+    var h = '<div class="card">' +
+      '<div class="tool" style="margin:0">' +
+        '<button class="btn ok" data-a="rcBackupNow">📸 Tạo bản sao lưu ngay</button>' +
+        '<button class="btn sec" data-a="rcReloadBackups">🔄 Tải lại danh sách</button>' +
+      '</div>' +
+      '<div class="note" style="margin-bottom:0">Hệ thống tự động sao lưu vào thư mục <code>.omni_backups/</code> mỗi khi mở game (tự bỏ qua bản trùng MD5, giữ tối đa 20 bản mới nhất). Trước khi khôi phục luôn tự lưu 1 bản dự phòng.</div>' +
+    '</div>';
+    if (S.rc.bakLoading) {
+      return h + '<div class="card"><div class="note">⏳ Đang cập nhật danh sách…</div></div>';
+    }
+    if (!baks.length) {
+      return h + '<div class="card"><div class="note">Chưa có bản sao lưu nào. Hãy bấm <b>📸 Tạo bản sao lưu ngay</b> ở trên.</div></div>';
+    }
+    h += '<div class="card">';
+    baks.forEach(function (bk) {
+      var kb = Math.max(1, Math.round((bk.size || 0) / 1024));
+      h += '<div class="row">' +
+        '<span class="nm"><b>' + esc(bk.slot) + '</b> <span class="badge">' + esc(rcReasonLabel(bk.reason)) + '</span>' +
+          '<span class="sub">' + esc(bk.ts) + ' • ' + kb + ' KB</span>' +
+        '</span>' +
+        '<button class="btn warn" data-a="rcRestoreHist" data-v="' + esc(bk.file) + '"' + (S.rc.saving ? ' disabled' : '') + '>↩ Khôi phục</button>' +
+      '</div>';
+    });
     h += '</div>';
     return h;
   }

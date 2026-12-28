@@ -19,6 +19,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
         self.remoteURL = nil
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
+        modalPresentationCapturesStatusBarAppearance = true
     }
 
     init(remoteURL: URL) {
@@ -26,6 +27,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
         self.remoteURL = remoteURL
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
+        modalPresentationCapturesStatusBarAppearance = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
@@ -37,6 +39,9 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         if !didAutoRotate {
             didAutoRotate = true
             applyOrientation(.landscapeRight)
@@ -56,6 +61,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
             }
             UIViewController.attemptRotationToDeviceOrientation()
         }
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     private var remoteStopSent = false

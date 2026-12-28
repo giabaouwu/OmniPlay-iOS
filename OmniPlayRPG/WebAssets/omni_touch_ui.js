@@ -272,7 +272,10 @@
     st.textContent =
       'html.omni-immersive-fs,html.omni-immersive-fs body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#000}' +
       '#omni-ios-ui{position:fixed;inset:0;pointer-events:none;z-index:2147483640;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,sans-serif}' +
-      '#omni-ios-bar{position:fixed;z-index:5;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;display:flex;gap:3px;align-items:center;padding:3px 5px;background:rgba(9,13,22,.82);border:1px solid rgba(148,163,184,.28);border-radius:16px;pointer-events:auto;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 20px rgba(0,0,0,.45);-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '#omni-ios-bar{position:fixed;z-index:5;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;display:flex;gap:3px;align-items:center;padding:3px 5px;background:rgba(9,13,22,.62);border:1px solid rgba(148,163,184,.24);border-radius:16px;pointer-events:auto;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 20px rgba(0,0,0,.38);opacity:.56;transition:opacity .2s ease;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '#omni-ios-bar:hover,#omni-ios-bar:active,#omni-ios-bar.active-drag{opacity:.96}' +
+      '#omni-ios-bar.collapsed{opacity:.38;touch-action:none;cursor:grab;padding:3px 6px}' +
+      '#omni-ios-bar.collapsed:active{cursor:grabbing;opacity:.92}' +
       '#omni-ios-bar::-webkit-scrollbar{display:none}' +
       '#omni-ios-bar button{border:0;border-radius:12px;padding:4px 8px;font-size:11.5px;font-weight:600;color:#e2e8f0;background:rgba(30,41,59,.88);cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:transform .08s ease}' +
       '#omni-ios-bar button:active{transform:scale(.93)}' +
@@ -280,7 +283,8 @@
       '#omni-ios-bar button.cheat{background:#9a3412;color:#fff}' +
       '#omni-ios-bar button.home{background:#991b1b;color:#fff}' +
       '#omni-ios-toast{position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 44px));left:50%;transform:translateX(-50%);max-width:min(90%,440px);padding:8px 14px;border-radius:14px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.5);color:#f1f5f9;font-size:12.5px;line-height:1.4;text-align:center;z-index:2147483645;pointer-events:auto;display:none;box-shadow:0 6px 24px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}' +
-      '#omni-ios-pad{position:fixed;inset:0;pointer-events:none}' +
+      '#omni-ios-pad{position:fixed;inset:0;pointer-events:none;transition:opacity .35s ease}' +
+      '#omni-ios-pad.omni-faded{opacity:.24}' +
       '#omni-custom-layer{position:fixed;inset:0;pointer-events:none;z-index:2}' +
       '.omni-left-ctrl{position:fixed;z-index:3;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:136px;height:136px;pointer-events:auto;touch-action:none;opacity:.80;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-dpad-grid{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;width:100%;height:100%;gap:3px}' +
@@ -423,6 +427,9 @@
           '<button class="op-btn" id="oc-zoom" style="flex:1">🔍 Khung: Fit</button>' +
         '</div>' +
         '<div class="op-row">' +
+          '<button class="op-btn ok" id="oc-autofade" style="width:100%">🌫 Tự mờ nút sau 3s: BẬT</button>' +
+        '</div>' +
+        '<div class="op-row">' +
           '<button class="op-btn pri" id="oc-edit" style="flex:1">✋ Kéo thả vị trí nút</button>' +
           '<button class="op-btn warn" id="oc-reset">↺ Mặc định</button>' +
         '</div>' +
@@ -492,6 +499,8 @@
       preset: 'rpg', // 'rpg' | 'vn'
       scale: 1.0,
       opacity: 0.8,
+      barX: null,
+      barY: null,
       leftX: null,
       leftY: null,
       rightX: null,
@@ -654,13 +663,32 @@
       var effLeftSc = sc * lsc;
       var topGuard = ins.top + 46;
 
-      // Apply rotated-aware safe-area margins to top bar, more menu, toast & edit banner
-      bar.style.top = ins.top + 'px';
-      bar.style.left = ins.left + 'px';
-      var hudReserve = (cfg.isRemoteStream && st.w >= 560) ? 154 : 0;
-      bar.style.maxWidth = Math.max(160, st.w - ins.left - ins.right - hudReserve) + 'px';
-      moreMenu.style.top = (ins.top + 40) + 'px';
-      moreMenu.style.left = ins.left + 'px';
+      // Position #omni-ios-bar (freely dragged barX/barY or default safe top-left)
+      var hudReserve = (cfg.isRemoteStream && st.w >= 560 && layout.barX === null && !barCollapsed) ? 154 : 0;
+      bar.style.maxWidth = Math.max(120, st.w - (layout.barX !== null ? 4 : (ins.left + ins.right + hudReserve))) + 'px';
+      var barW = bar.offsetWidth || 120;
+      var barH = bar.offsetHeight || 36;
+      var effBarX, effBarY;
+      if (layout.barX !== null && layout.barY !== null) {
+        effBarX = Math.max(2, Math.min(Math.max(2, st.w - barW - 2), layout.barX));
+        effBarY = Math.max(2, Math.min(Math.max(2, st.h - barH - 2), layout.barY));
+        bar.style.left = effBarX + 'px';
+        bar.style.top = effBarY + 'px';
+      } else {
+        effBarX = ins.left;
+        effBarY = ins.top;
+        bar.style.top = ins.top + 'px';
+        bar.style.left = ins.left + 'px';
+      }
+      // Smartly place #omni-more-menu below or above the bar depending on screen position
+      if (effBarY > st.h * 0.55) {
+        moreMenu.style.top = 'auto';
+        moreMenu.style.bottom = Math.max(8, st.h - effBarY + 6) + 'px';
+      } else {
+        moreMenu.style.bottom = 'auto';
+        moreMenu.style.top = Math.min(st.h - 60, effBarY + barH + 6) + 'px';
+      }
+      moreMenu.style.left = Math.max(6, Math.min(Math.max(6, st.w - 220), effBarX)) + 'px';
       toastEl.style.top = (ins.top + 42) + 'px';
       editBanner.style.top = (ins.top + 42) + 'px';
 
@@ -682,12 +710,12 @@
         ab.style.setProperty('--btn-sc', String(bsc));
       });
 
-      // Non-destructive safe-area clamping: never place controls under Clock / Battery % / Dynamic Island / Notification Center!
+      // Default positions respect safe area; user-dragged positions can be placed ANYWHERE on screen!
       if (layout.leftX !== null && layout.leftY !== null) {
-        var lw = (leftHost.offsetWidth || 148) * effLeftSc;
-        var lh = (leftHost.offsetHeight || 148) * effLeftSc;
-        var lx = Math.max(ins.left, Math.min(Math.max(ins.left, st.w - ins.right - lw), layout.leftX));
-        var ly = Math.max(topGuard, Math.min(Math.max(topGuard, st.h - ins.bottom - lh), layout.leftY));
+        var lw = (leftHost.offsetWidth || 136) * effLeftSc;
+        var lh = (leftHost.offsetHeight || 136) * effLeftSc;
+        var lx = Math.max(0, Math.min(Math.max(0, st.w - lw), layout.leftX));
+        var ly = Math.max(0, Math.min(Math.max(0, st.h - lh), layout.leftY));
         leftHost.style.left = lx + 'px';
         leftHost.style.top = ly + 'px';
         leftHost.style.bottom = 'auto';
@@ -700,10 +728,10 @@
       }
 
       if (layout.rightX !== null && layout.rightY !== null) {
-        var rw = (rightCtrl.offsetWidth || 134) * sc;
-        var rh = (rightCtrl.offsetHeight || 134) * sc;
-        var rx = Math.max(ins.left, Math.min(Math.max(ins.left, st.w - ins.right - rw), layout.rightX));
-        var ry = Math.max(topGuard, Math.min(Math.max(topGuard, st.h - ins.bottom - rh), layout.rightY));
+        var rw = (rightCtrl.offsetWidth || 125) * sc;
+        var rh = (rightCtrl.offsetHeight || 125) * sc;
+        var rx = Math.max(0, Math.min(Math.max(0, st.w - rw), layout.rightX));
+        var ry = Math.max(0, Math.min(Math.max(0, st.h - rh), layout.rightY));
         rightCtrl.style.left = rx + 'px';
         rightCtrl.style.top = ry + 'px';
         rightCtrl.style.bottom = 'auto';
@@ -726,25 +754,27 @@
           el.style.setProperty('--omni-sc', String(effSc));
           var bw = (el.offsetWidth || 60) * effSc;
           var bh = (el.offsetHeight || 40) * effSc;
-          var minBx = ins.left + 2;
-          var maxBx = Math.max(minBx, st.w - ins.right - bw - 2);
-          var minBy = ins.top + 46;
-          var maxBy = Math.max(minBy, st.h - ins.bottom - bh - 2);
+          var minBx = b.userPlaced ? 0 : (ins.left + 2);
+          var maxBx = Math.max(minBx, b.userPlaced ? (st.w - bw) : (st.w - ins.right - bw - 2));
+          var minBy = b.userPlaced ? 0 : (ins.top + 46);
+          var maxBy = Math.max(minBy, b.userPlaced ? (st.h - bh) : (st.h - ins.bottom - bh - 2));
           var rawX = (typeof b.rx === 'number') ? (b.rx * st.w) : (typeof b.x === 'number' ? b.x : NaN);
           var rawY = (typeof b.ry === 'number') ? (b.ry * st.h) : (typeof b.y === 'number' ? b.y : NaN);
           var bx = isFinite(rawX) ? Math.max(minBx, Math.min(maxBx, rawX)) : NaN;
           var by = isFinite(rawY) ? Math.max(minBy, Math.min(maxBy, rawY)) : NaN;
 
           var rect = { x: bx, y: by, w: bw, h: bh };
-          // Overlap Guard: never allow custom buttons to stack on each other OR over default D-Pad / Z-X / top bar!
-          var hitOther = placedRects.some(function (pr) { return rectsOverlap(rect, pr, 4); });
-          var badPos = !isFinite(bx) || !isFinite(by) ||
-            (!editMode && (hitOther || rectsOverlap(rect, res.leftCtrl, 4) || rectsOverlap(rect, res.rightCtrl, 4) || rectsOverlap(rect, res.topBar, 0)));
-          if (badPos) {
-            var safe = findSafeCustomPos(placedRects, bw, bh, st, sc);
-            bx = safe.x;
-            by = safe.y;
-            rect = { x: bx, y: by, w: bw, h: bh };
+          // Only run auto overlap guard on buttons the user has NOT manually dragged to a custom spot!
+          if (!b.userPlaced) {
+            var hitOther = placedRects.some(function (pr) { return rectsOverlap(rect, pr, 4); });
+            var badPos = !isFinite(bx) || !isFinite(by) ||
+              (!editMode && (hitOther || rectsOverlap(rect, res.leftCtrl, 4) || rectsOverlap(rect, res.rightCtrl, 4) || rectsOverlap(rect, res.topBar, 0)));
+            if (badPos) {
+              var safe = findSafeCustomPos(placedRects, bw, bh, st, sc);
+              bx = safe.x;
+              by = safe.y;
+              rect = { x: bx, y: by, w: bw, h: bh };
+            }
           }
           placedRects.push(rect);
           el.style.left = bx + 'px';
@@ -1036,13 +1066,12 @@
         var d = window.__omniToStageDelta(t.clientX - lx, t.clientY - ly);
         lx = t.clientX; ly = t.clientY;
         var st = window.__omniStageSize();
-        var ins = getStageSafeInsets();
         var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0)) * (el === leftHost ? clampBtnScale(layout.leftScale || 1.0) : 1.0);
-        var ew = (el.offsetWidth || 140) * sc;
-        var eh = (el.offsetHeight || 140) * sc;
-        var topGuard = ins.top + 46;
-        layout[xKey] = Math.max(ins.left, Math.min(Math.max(ins.left, st.w - ins.right - ew), (layout[xKey] || 0) + d.dx));
-        layout[yKey] = Math.max(topGuard, Math.min(Math.max(topGuard, st.h - ins.bottom - eh), (layout[yKey] || 0) + d.dy));
+        var ew = (el.offsetWidth || 136) * sc;
+        var eh = (el.offsetHeight || 136) * sc;
+        // Free placement anywhere on screen!
+        layout[xKey] = Math.max(0, Math.min(Math.max(0, st.w - ew), (layout[xKey] || 0) + d.dx));
+        layout[yKey] = Math.max(0, Math.min(Math.max(0, st.h - eh), (layout[yKey] || 0) + d.dy));
         applyCtrlLayout();
       }, { passive: false, capture: true });
       function endDrag(e) {
@@ -1249,8 +1278,41 @@
     var homeBtn = root.querySelector('#ob-home');
     var ocZoomBtn = root.querySelector('#oc-zoom');
     var ocHapticBtn = root.querySelector('#oc-haptic');
+    var ocAutoFadeBtn = root.querySelector('#oc-autofade');
     var ocPreRpg = root.querySelector('#oc-pre-rpg');
     var ocPreVn = root.querySelector('#oc-pre-vn');
+    var autoFadeEnabled = localStorage.getItem('omni_ios_autofade') !== '0';
+    var idleFadeTimer = null;
+
+    function isUiOverlayOpen() {
+      return !!(editMode || cfgPanel.classList.contains('open') || kbdPanel.classList.contains('open') || moreMenu.classList.contains('open'));
+    }
+    function syncAutoFadeUi() {
+      if (!ocAutoFadeBtn) return;
+      ocAutoFadeBtn.textContent = autoFadeEnabled ? '🌫 Tự mờ nút sau 3s: BẬT' : '🌫 Tự mờ nút sau 3s: TẮT';
+      ocAutoFadeBtn.className = 'op-btn ' + (autoFadeEnabled ? 'ok' : '');
+    }
+    function bumpIdleFade() {
+      pad.classList.remove('omni-faded');
+      if (idleFadeTimer) { clearTimeout(idleFadeTimer); idleFadeTimer = null; }
+      if (!autoFadeEnabled || !padVisible || isUiOverlayOpen()) return;
+      idleFadeTimer = setTimeout(function () {
+        if (autoFadeEnabled && padVisible && !isUiOverlayOpen()) {
+          pad.classList.add('omni-faded');
+        }
+      }, 3000);
+    }
+    if (ocAutoFadeBtn) {
+      ocAutoFadeBtn.onclick = function () {
+        autoFadeEnabled = !autoFadeEnabled;
+        try { localStorage.setItem('omni_ios_autofade', autoFadeEnabled ? '1' : '0'); } catch (e) {}
+        syncAutoFadeUi();
+        bumpIdleFade();
+      };
+    }
+    syncAutoFadeUi();
+    document.addEventListener('touchstart', bumpIdleFade, { passive: true });
+    document.addEventListener('pointerdown', bumpIdleFade, { passive: true });
 
     var webZoomMode = localStorage.getItem('omni_ios_vzoom') || 'fit';
     function zoomLabel(m) {
@@ -1342,6 +1404,7 @@
           cfgPanel.classList.remove('open'); cfgBtn.classList.remove('on');
           kbdPanel.classList.remove('open'); kbdBtn.classList.remove('on');
         }
+        bumpIdleFade();
       };
     }
 
@@ -1352,8 +1415,71 @@
       root.querySelector('#oc-audio-sec').style.display = 'none';
     }
 
+    var barDragging = false, barDragTid = null, barLx = 0, barLy = 0, barTotalMove = 0, suppressColClick = false;
+    function startBarDrag(cx, cy, tid) {
+      if (layout.barX === null || layout.barY === null) {
+        var brc = getStageElementRect(bar, { x: getStageSafeInsets().left, y: getStageSafeInsets().top, w: bar.offsetWidth || 120, h: bar.offsetHeight || 36 });
+        layout.barX = brc.x;
+        layout.barY = brc.y;
+      }
+      barDragging = true;
+      barDragTid = tid;
+      barLx = cx;
+      barLy = cy;
+      barTotalMove = 0;
+    }
+    function moveBarDrag(cx, cy) {
+      var d = window.__omniToStageDelta(cx - barLx, cy - barLy);
+      barLx = cx; barLy = cy;
+      barTotalMove += Math.hypot(d.dx, d.dy);
+      if (barTotalMove >= 8) {
+        suppressColClick = true;
+        bar.classList.add('active-drag');
+        var st = window.__omniStageSize();
+        var bw = bar.offsetWidth || 80;
+        var bh = bar.offsetHeight || 34;
+        layout.barX = Math.max(2, Math.min(Math.max(2, st.w - bw - 2), (layout.barX || 0) + d.dx));
+        layout.barY = Math.max(2, Math.min(Math.max(2, st.h - bh - 2), (layout.barY || 0) + d.dy));
+        applyCtrlLayout();
+      }
+    }
+    function endBarDrag() {
+      if (!barDragging) return;
+      barDragging = false;
+      barDragTid = null;
+      bar.classList.remove('active-drag');
+      if (barTotalMove >= 8) saveLayout();
+    }
+    bar.addEventListener('touchstart', function (e) {
+      if (!barCollapsed && !(e.target && e.target.closest && e.target.closest('#ob-col'))) return;
+      var t = e.changedTouches[0];
+      if (t) startBarDrag(t.clientX, t.clientY, t.identifier);
+    }, { passive: true });
+    bar.addEventListener('touchmove', function (e) {
+      if (!barDragging) return;
+      var t = null;
+      for (var i = 0; i < e.touches.length; i++) {
+        if (e.touches[i].identifier === barDragTid) { t = e.touches[i]; break; }
+      }
+      if (!t) return;
+      moveBarDrag(t.clientX, t.clientY);
+      if (barTotalMove >= 8) e.preventDefault();
+    }, { passive: false });
+    bar.addEventListener('touchend', endBarDrag, { passive: true });
+    bar.addEventListener('touchcancel', endBarDrag, { passive: true });
+    bar.addEventListener('mousedown', function (e) {
+      if (!barCollapsed && !(e.target && e.target.closest && e.target.closest('#ob-col'))) return;
+      startBarDrag(e.clientX, e.clientY, 'mouse');
+      var onM = function (ev) { if (barDragging) moveBarDrag(ev.clientX, ev.clientY); };
+      var onU = function () { endBarDrag(); window.removeEventListener('mousemove', onM); window.removeEventListener('mouseup', onU); };
+      window.addEventListener('mousemove', onM);
+      window.addEventListener('mouseup', onU);
+    });
+
     colBtn.onclick = function () {
+      if (suppressColClick) { suppressColClick = false; return; }
       barCollapsed = !barCollapsed;
+      bar.classList.toggle('collapsed', barCollapsed);
       colBtn.textContent = barCollapsed ? '› 🎮' : '‹';
       if (barCollapsed) { moreMenu.classList.remove('open'); moreBtn.classList.remove('on'); }
       [padBtn, skipBtn, audioBtn, spdBtn, cheatBtn, cfgBtn, moreBtn, homeBtn].forEach(function (b) {
@@ -1362,6 +1488,8 @@
         if (!cfg.isRemoteStream && b === audioBtn) return;
         b.style.display = barCollapsed ? 'none' : '';
       });
+      applyCtrlLayout();
+      bumpIdleFade();
     };
 
     // Feature #3: Shortcuts & Virtual Keyboard Drawer
@@ -1393,10 +1521,12 @@
       kbdBtn.classList.toggle('on', show);
       cfgBtn.classList.remove('on');
       if (show) clampPanelPos(kbdPanel);
+      bumpIdleFade();
     };
     root.querySelector('#ok-close').onclick = function () {
       kbdPanel.classList.remove('open');
       kbdBtn.classList.remove('on');
+      bumpIdleFade();
     };
     root.querySelector('#ok-send').onclick = function () {
       var val = okInput.value || '';
@@ -1589,6 +1719,7 @@
       syncPerBtnSizeUi();
       syncZoomUi();
       syncHapticUi();
+      syncAutoFadeUi();
       syncPresetUi();
     }
 
@@ -1606,11 +1737,13 @@
         clampPanelPos(cfgPanel);
         if (cfg.isRemoteStream) audioStatTimer = setInterval(refreshAudioStat, 1000);
       }
+      bumpIdleFade();
     };
     root.querySelector('#oc-close').onclick = function () {
       cfgPanel.classList.remove('open');
       cfgBtn.classList.remove('on');
       if (audioStatTimer) { clearInterval(audioStatTimer); audioStatTimer = null; }
+      bumpIdleFade();
     };
     ocVol.oninput = function () {
       var pct = parseInt(ocVol.value, 10) || 0;
@@ -1655,6 +1788,7 @@
         cfgBtn.classList.remove('on');
       }
       applyCtrlLayout();
+      bumpIdleFade();
     }
     function resetLayout() {
       layout = Object.assign({}, DEFAULT_LAYOUT, { actScales: Object.assign({}, DEFAULT_LAYOUT.actScales) });
@@ -1706,6 +1840,7 @@
         b.x = pos.x; b.y = pos.y;
         b.rx = pos.x / Math.max(1, st.w);
         b.ry = pos.y / Math.max(1, st.h);
+        b.userPlaced = false;
         occupied.push({ x: pos.x, y: pos.y, w: bw, h: bh });
       });
       saveGameBtns();
@@ -1803,16 +1938,13 @@
           var d = window.__omniToStageDelta(t.clientX - lx, t.clientY - ly);
           lx = t.clientX; ly = t.clientY;
           var st = window.__omniStageSize();
-          var ins = getStageSafeInsets();
           var sc = Math.max(0.7, Math.min(1.4, parseFloat(layout.scale) || 1.0)) * clampBtnScale(b.scale || 1.0);
           var bw = (el.offsetWidth || 60) * sc;
           var bh = (el.offsetHeight || 40) * sc;
-          var minBx = ins.left + 2;
-          var maxBx = Math.max(minBx, st.w - ins.right - bw - 2);
-          var minBy = ins.top + 46;
-          var maxBy = Math.max(minBy, st.h - ins.bottom - bh - 2);
-          b.x = Math.max(minBx, Math.min(maxBx, (b.x || 0) + d.dx));
-          b.y = Math.max(minBy, Math.min(maxBy, (b.y || 58) + d.dy));
+          // Free placement anywhere on screen once user drags it!
+          b.userPlaced = true;
+          b.x = Math.max(0, Math.min(Math.max(0, st.w - bw), (b.x || 0) + d.dx));
+          b.y = Math.max(0, Math.min(Math.max(0, st.h - bh), (b.y || 58) + d.dy));
           b.rx = b.x / Math.max(1, st.w);
           b.ry = b.y / Math.max(1, st.h);
           applyCtrlLayout();
@@ -2002,6 +2134,7 @@
       localStorage.setItem('omni_ios_pad_vis', padVisible ? '1' : '0');
       pad.style.display = padVisible ? '' : 'none';
       padBtn.classList.toggle('on', padVisible);
+      bumpIdleFade();
     };
 
     styleBtn.onclick = function () {
@@ -2117,6 +2250,7 @@
     setTimeout(applyStageLayout, 220);
     applyCtrlLayout();
     autoDetectGameButtons(false);
+    bumpIdleFade();
   }
 
   if (document.body) mountUi();
