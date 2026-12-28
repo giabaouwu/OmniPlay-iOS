@@ -102,6 +102,36 @@
   }
   window.__omniSafeInsets = getStageSafeInsets;
 
+  // Compact edge insets specifically for bottom virtual controls (D-Pad, Z/X/Space/Shift & side custom buttons)
+  // so controls hug the outer black side bars on wide iPhone 13 screens instead of crowding the 4:3 game box!
+  function getControlEdgeInsets() {
+    var v = getRawViewport();
+    var r = activeCssRot();
+    var s = readRawSafeArea();
+    if (r === 90 || r === -90) {
+      return {
+        left: isIOS ? 14 : 8,
+        right: isIOS ? 14 : 8,
+        top: 12,
+        bottom: 10
+      };
+    }
+    if (v.w > v.h) {
+      return {
+        left: isIOS ? 12 : 8,
+        right: isIOS ? 12 : 8,
+        top: Math.max(s.t, isIOS ? 12 : 8),
+        bottom: isIOS ? 12 : 8
+      };
+    }
+    return {
+      left: 10,
+      right: 10,
+      top: Math.max(s.t, isIOS ? 48 : 12),
+      bottom: Math.max(s.b, isIOS ? 18 : 10)
+    };
+  }
+
   window.__omniToStage = function (clientX, clientY) {
     var v = getRawViewport();
     var r = activeCssRot();
@@ -583,18 +613,19 @@
 
     function getReservedRects(st, sc) {
       var ins = getStageSafeInsets();
+      var cIns = getControlEdgeInsets();
       var lsc = clampBtnScale(layout.leftScale || 1.0);
       var lw = 136 * sc * lsc, lh = 136 * sc * lsc;
       var rw = 125 * sc, rh = 125 * sc;
       var topH = ins.top + 46;
       var defLeft = {
-        x: layout.leftX !== null ? Math.max(ins.left, Math.min(st.w - ins.right - lw, layout.leftX)) : (ins.left + 6),
-        y: layout.leftY !== null ? Math.max(topH, Math.min(st.h - ins.bottom - lh, layout.leftY)) : Math.max(topH, st.h - ins.bottom - 8 - lh),
+        x: layout.leftX !== null ? Math.max(0, Math.min(st.w - lw, layout.leftX)) : cIns.left,
+        y: layout.leftY !== null ? Math.max(0, Math.min(st.h - lh, layout.leftY)) : Math.max(topH, st.h - cIns.bottom - lh),
         w: lw, h: lh
       };
       var defRight = {
-        x: layout.rightX !== null ? Math.max(ins.left, Math.min(st.w - ins.right - rw, layout.rightX)) : Math.max(ins.left, st.w - ins.right - 6 - rw),
-        y: layout.rightY !== null ? Math.max(topH, Math.min(st.h - ins.bottom - rh, layout.rightY)) : Math.max(topH, st.h - ins.bottom - 8 - rh),
+        x: layout.rightX !== null ? Math.max(0, Math.min(st.w - rw, layout.rightX)) : Math.max(0, st.w - cIns.right - rw),
+        y: layout.rightY !== null ? Math.max(0, Math.min(st.h - rh, layout.rightY)) : Math.max(topH, st.h - cIns.bottom - rh),
         w: rw, h: rh
       };
       var leftR = getStageElementRect(leftHost, defLeft);
@@ -603,23 +634,48 @@
         topBar: { x: 0, y: 0, w: st.w, h: topH },
         leftCtrl: leftR,
         rightCtrl: rightR,
-        ins: ins
+        ins: ins,
+        cIns: cIns
       };
     }
 
     function findSafeCustomPos(occupiedRects, bw, bh, st, sc) {
       var res = getReservedRects(st, sc);
       var ins = res.ins || getStageSafeInsets();
+      var cIns = res.cIns || getControlEdgeInsets();
       var allBlocked = [res.topBar, res.leftCtrl, res.rightCtrl].concat(occupiedRects || []);
       var padCtrl = 8;
+      var startY = ins.top + 50;
+      var maxY = Math.max(startY, st.h - cIns.bottom - bh - 4);
+      var minX = cIns.left;
+      var maxX = Math.max(minX, st.w - cIns.right - bw);
+
+      // 1st priority on wide landscape screens: park custom buttons cleanly in the outer left/right wings
+      // above Z/X and D-Pad so the central 4:3 game viewport stays 100% unobstructed!
+      if (st.w > st.h) {
+        var sideCols = [
+          Math.max(minX, maxX),
+          Math.max(minX, maxX - bw - 8),
+          minX,
+          Math.min(maxX, minX + bw + 8)
+        ];
+        var wingStepY = Math.max(44, bh + 7);
+        for (var wy = startY; wy <= maxY; wy += wingStepY) {
+          for (var ci = 0; ci < sideCols.length; ci++) {
+            var wc = { x: sideCols[ci], y: wy, w: bw, h: bh };
+            var wHit = false;
+            for (var wi = 0; wi < allBlocked.length; wi++) {
+              var wp = wi < 3 ? padCtrl : 5;
+              if (rectsOverlap(wc, allBlocked[wi], wp)) { wHit = true; break; }
+            }
+            if (!wHit) return { x: wc.x, y: wc.y };
+          }
+        }
+      }
+
       var stepX = Math.max(56, bw + 8);
       var stepY = Math.max(46, bh + 8);
-      var startY = ins.top + 50;
-      var maxY = Math.max(startY, st.h - ins.bottom - bh - 6);
-      var minX = ins.left + 4;
-      var maxX = Math.max(minX, st.w - ins.right - bw - 4);
-
-      // Prefer clean upper & middle zones away from bottom corners (D-Pad / Z-X)
+      // 2nd pass: clean upper & middle zones away from bottom corners (D-Pad / Z-X)
       for (var y = startY; y <= maxY; y += stepY) {
         for (var x = maxX; x >= minX; x -= stepX) {
           var cand = { x: x, y: y, w: bw, h: bh };
@@ -631,7 +687,7 @@
           if (!hit) return { x: x, y: y };
         }
       }
-      // Second pass: tighter scan avoiding ONLY default D-Pad / Z-X / top bar
+      // 3rd pass: tighter scan avoiding ONLY default D-Pad / Z-X / top bar
       var defOnly = [res.topBar, res.leftCtrl, res.rightCtrl];
       for (var y2 = startY; y2 <= maxY; y2 += Math.max(24, Math.floor(bh * 0.6))) {
         for (var x2 = minX; x2 <= maxX; x2 += Math.max(28, Math.floor(bw * 0.6))) {
@@ -710,7 +766,9 @@
         ab.style.setProperty('--btn-sc', String(bsc));
       });
 
-      // Default positions respect safe area; user-dragged positions can be placed ANYWHERE on screen!
+      // Default positions hug outer screen edges (outside the 4:3 game viewport on iPhone 13!);
+      // user-dragged positions can be placed ANYWHERE on screen!
+      var cIns = getControlEdgeInsets();
       if (layout.leftX !== null && layout.leftY !== null) {
         var lw = (leftHost.offsetWidth || 136) * effLeftSc;
         var lh = (leftHost.offsetHeight || 136) * effLeftSc;
@@ -721,8 +779,8 @@
         leftHost.style.bottom = 'auto';
         leftHost.style.right = 'auto';
       } else {
-        leftHost.style.left = (ins.left + 6) + 'px';
-        leftHost.style.bottom = (ins.bottom + 8) + 'px';
+        leftHost.style.left = cIns.left + 'px';
+        leftHost.style.bottom = cIns.bottom + 'px';
         leftHost.style.top = 'auto';
         leftHost.style.right = 'auto';
       }
@@ -737,8 +795,8 @@
         rightCtrl.style.bottom = 'auto';
         rightCtrl.style.right = 'auto';
       } else {
-        rightCtrl.style.right = (ins.right + 6) + 'px';
-        rightCtrl.style.bottom = (ins.bottom + 8) + 'px';
+        rightCtrl.style.right = cIns.right + 'px';
+        rightCtrl.style.bottom = cIns.bottom + 'px';
         rightCtrl.style.top = 'auto';
         rightCtrl.style.left = 'auto';
       }
@@ -754,10 +812,10 @@
           el.style.setProperty('--omni-sc', String(effSc));
           var bw = (el.offsetWidth || 60) * effSc;
           var bh = (el.offsetHeight || 40) * effSc;
-          var minBx = b.userPlaced ? 0 : (ins.left + 2);
-          var maxBx = Math.max(minBx, b.userPlaced ? (st.w - bw) : (st.w - ins.right - bw - 2));
+          var minBx = b.userPlaced ? 0 : cIns.left;
+          var maxBx = Math.max(minBx, b.userPlaced ? (st.w - bw) : (st.w - cIns.right - bw));
           var minBy = b.userPlaced ? 0 : (ins.top + 46);
-          var maxBy = Math.max(minBy, b.userPlaced ? (st.h - bh) : (st.h - ins.bottom - bh - 2));
+          var maxBy = Math.max(minBy, b.userPlaced ? (st.h - bh) : (st.h - cIns.bottom - bh));
           var rawX = (typeof b.rx === 'number') ? (b.rx * st.w) : (typeof b.x === 'number' ? b.x : NaN);
           var rawY = (typeof b.ry === 'number') ? (b.ry * st.h) : (typeof b.y === 'number' ? b.y : NaN);
           var bx = isFinite(rawX) ? Math.max(minBx, Math.min(maxBx, rawX)) : NaN;
@@ -1316,7 +1374,10 @@
 
     var webZoomMode = localStorage.getItem('omni_ios_vzoom') || 'fit';
     function zoomLabel(m) {
-      return m === 'zoom115' ? '🔍 Khung: 115%' : (m === 'fill' ? '🔍 Khung: Fill' : '🔍 Khung: Fit');
+      if (m === 'zoom115') return '🔍 Khung: 115%';
+      if (m === 'stretch') return '🔍 Khung: Full 16:9';
+      if (m === 'fill') return '🔍 Khung: Lấp đầy';
+      return '🔍 Khung: Fit 4:3';
     }
     function syncZoomUi() {
       var m = (typeof window.__omniGetVideoZoom === 'function') ? window.__omniGetVideoZoom() : webZoomMode;
@@ -1329,17 +1390,26 @@
       if (typeof window.__omniCycleVideoZoom === 'function') {
         next = window.__omniCycleVideoZoom();
       } else {
-        next = webZoomMode === 'fit' ? 'zoom115' : (webZoomMode === 'zoom115' ? 'fill' : 'fit');
+        var order = ['fit', 'zoom115', 'stretch', 'fill'];
+        var idx = order.indexOf(webZoomMode);
+        next = order[(idx + 1) % order.length];
         webZoomMode = next;
         try { localStorage.setItem('omni_ios_vzoom', next); } catch (e) {}
         var gc = document.getElementById('GameCanvas') || document.querySelector('canvas');
         if (gc) {
           gc.style.transformOrigin = 'center center';
-          gc.style.transform = next === 'zoom115' ? 'scale(1.15)' : (next === 'fill' ? 'scale(1.33)' : '');
+          gc.style.transform = next === 'zoom115' ? 'scale(1.15)' : (next === 'fill' ? 'scale(1.33)' : (next === 'stretch' ? 'scaleX(1.33)' : ''));
         }
       }
       syncZoomUi();
-      showToast(next === 'zoom115' ? '🔍 Đã phóng to 115% (giữ đúng tỷ lệ).' : (next === 'fill' ? '🔍 Chế độ lấp đầy màn hình (Fill).' : '🔍 Đã đưa về vừa khung (Fit 100%).'), 1700);
+      var msg = next === 'zoom115'
+        ? '🔍 Đã phóng to 115% (giữ đúng tỷ lệ).'
+        : (next === 'stretch'
+          ? '🔍 Chế độ Full 16:9 (không cắt mép trên/dưới!).'
+          : (next === 'fill'
+            ? '🔍 Chế độ Lấp đầy (Cover toàn màn hình).'
+            : '🔍 Đã đưa về vừa khung chuẩn (Fit 4:3).'));
+      showToast(msg, 1800);
     }
     if (zoomBtn) zoomBtn.onclick = function () { cycleZoom(); moreMenu.classList.remove('open'); moreBtn.classList.remove('on'); };
     if (ocZoomBtn) ocZoomBtn.onclick = cycleZoom;
