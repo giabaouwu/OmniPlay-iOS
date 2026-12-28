@@ -66,30 +66,30 @@
     var r = activeCssRot();
     var s = readRawSafeArea();
     if (r === 90) {
-      // Physical top (Clock / Battery % / Dynamic Island / Notification Center) is on Stage LEFT!
+      // Physical top (iPhone 13 Notch 47pt / Clock / Battery % / Notification Center) is on Stage LEFT!
       return {
-        left: Math.max(s.t, isIOS ? 60 : 20),
-        right: Math.max(s.b, isIOS ? 28 : 14),
-        top: Math.max(s.r, 14),
-        bottom: Math.max(s.l, 14)
+        left: Math.max(s.t, isIOS ? 54 : 18),
+        right: Math.max(s.b, isIOS ? 24 : 12),
+        top: Math.max(s.r, 12),
+        bottom: Math.max(s.l, 12)
       };
     }
     if (r === -90) {
-      // Physical top (Clock / Battery % / Dynamic Island / Notification Center) is on Stage RIGHT!
+      // Physical top (iPhone 13 Notch 47pt / Clock / Battery % / Notification Center) is on Stage RIGHT!
       return {
-        right: Math.max(s.t, isIOS ? 60 : 20),
-        left: Math.max(s.b, isIOS ? 28 : 14),
-        top: Math.max(s.l, 14),
-        bottom: Math.max(s.r, 14)
+        right: Math.max(s.t, isIOS ? 54 : 18),
+        left: Math.max(s.b, isIOS ? 24 : 12),
+        top: Math.max(s.l, 12),
+        bottom: Math.max(s.r, 12)
       };
     }
     if (v.w > v.h) {
-      // Hardware landscape
+      // Hardware landscape (iPhone 13: 844×390 with 47pt side notch)
       return {
         top: Math.max(s.t, isIOS ? 20 : 10),
         bottom: Math.max(s.b, isIOS ? 20 : 10),
-        left: Math.max(s.l, isIOS ? 54 : 12),
-        right: Math.max(s.r, isIOS ? 54 : 12)
+        left: Math.max(s.l, isIOS ? 50 : 12),
+        right: Math.max(s.r, isIOS ? 50 : 12)
       };
     }
     // Portrait fallback
@@ -262,29 +262,30 @@
     st.textContent =
       'html.omni-immersive-fs,html.omni-immersive-fs body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#000}' +
       '#omni-ios-ui{position:fixed;inset:0;pointer-events:none;z-index:2147483640;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,sans-serif}' +
-      '#omni-ios-bar{position:fixed;z-index:5;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;display:flex;gap:4px;align-items:center;padding:4px 6px;background:rgba(15,23,42,.86);border:1px solid rgba(108,140,255,.55);border-radius:18px;pointer-events:auto;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '#omni-ios-bar{position:fixed;z-index:5;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;display:flex;gap:3px;align-items:center;padding:3px 5px;background:rgba(9,13,22,.82);border:1px solid rgba(148,163,184,.28);border-radius:16px;pointer-events:auto;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 20px rgba(0,0,0,.45);-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '#omni-ios-bar::-webkit-scrollbar{display:none}' +
-      '#omni-ios-bar button{border:0;border-radius:13px;padding:5px 9px;font-size:12px;font-weight:600;color:#fff;background:#1e293b;cursor:pointer;white-space:nowrap;flex:0 0 auto}' +
-      '#omni-ios-bar button.on{background:#2563eb}' +
-      '#omni-ios-bar button.cheat{background:#9a3412}' +
-      '#omni-ios-bar button.home{background:#991b1b}' +
-      '#omni-ios-toast{position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 44px));left:50%;transform:translateX(-50%);max-width:min(90%,440px);padding:8px 14px;border-radius:14px;background:rgba(15,23,42,.94);border:1px solid rgba(96,165,250,.65);color:#f1f5f9;font-size:12.5px;line-height:1.4;text-align:center;z-index:2147483645;pointer-events:auto;display:none;box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
+      '#omni-ios-bar button{border:0;border-radius:12px;padding:4px 8px;font-size:11.5px;font-weight:600;color:#e2e8f0;background:rgba(30,41,59,.88);cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:transform .08s ease}' +
+      '#omni-ios-bar button:active{transform:scale(.93)}' +
+      '#omni-ios-bar button.on{background:#2563eb;color:#fff;box-shadow:0 0 10px rgba(59,130,246,.45)}' +
+      '#omni-ios-bar button.cheat{background:#9a3412;color:#fff}' +
+      '#omni-ios-bar button.home{background:#991b1b;color:#fff}' +
+      '#omni-ios-toast{position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 44px));left:50%;transform:translateX(-50%);max-width:min(90%,440px);padding:8px 14px;border-radius:14px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.5);color:#f1f5f9;font-size:12.5px;line-height:1.4;text-align:center;z-index:2147483645;pointer-events:auto;display:none;box-shadow:0 6px 24px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}' +
       '#omni-ios-pad{position:fixed;inset:0;pointer-events:none}' +
       '#omni-custom-layer{position:fixed;inset:0;pointer-events:none;z-index:2}' +
-      '.omni-left-ctrl{position:fixed;z-index:3;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:148px;height:148px;pointer-events:auto;touch-action:none;opacity:.78;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '.omni-left-ctrl{position:fixed;z-index:3;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:136px;height:136px;pointer-events:auto;touch-action:none;opacity:.80;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-dpad-grid{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;width:100%;height:100%;gap:3px}' +
-      '.omni-dpad-btn{background:rgba(30,41,59,.82);border:1.5px solid rgba(148,163,184,.6);border-radius:10px;color:#fff;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center}' +
-      '.omni-dpad-btn.active{background:rgba(37,99,235,.92)}' +
-      '.omni-joy-base{width:100%;height:100%;border-radius:50%;background:rgba(15,23,42,.62);border:2px solid rgba(108,140,255,.7);position:relative}' +
-      '.omni-joy-knob{width:54px;height:54px;border-radius:50%;background:rgba(108,140,255,.88);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}' +
-      '.omni-right-ctrl{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:62px 62px;gap:10px;pointer-events:auto;touch-action:none;opacity:.82;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
-      '.omni-act-btn{width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.45);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;transform:scale(var(--btn-sc,1));-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
-      '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .9));filter:brightness(1.25)}' +
+      '.omni-dpad-btn{background:linear-gradient(180deg,rgba(51,65,85,.78),rgba(15,23,42,.86));border:1.5px solid rgba(148,163,184,.48);border-radius:11px;color:#f8fafc;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px rgba(0,0,0,.38)}' +
+      '.omni-dpad-btn.active{background:linear-gradient(180deg,rgba(59,130,246,.95),rgba(29,78,216,.95));border-color:#93c5fd;box-shadow:0 0 14px rgba(59,130,246,.7)}' +
+      '.omni-joy-base{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(15,23,42,.48),rgba(9,13,22,.72));border:2px solid rgba(96,165,250,.55);position:relative;box-shadow:inset 0 0 16px rgba(0,0,0,.45)}' +
+      '.omni-joy-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#93c5fd,#2563eb);border:1.5px solid rgba(255,255,255,.5);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(37,99,235,.55)}' +
+      '.omni-right-ctrl{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:58px 58px;gap:9px;pointer-events:auto;touch-action:none;opacity:.84;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '.omni-act-btn{width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 5px 14px rgba(0,0,0,.42);transform:scale(var(--btn-sc,1));-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .9));filter:brightness(1.28);box-shadow:0 0 16px rgba(255,255,255,.45)}' +
       '#omni-ios-mouse{position:fixed;inset:0;display:none;pointer-events:auto;touch-action:none;z-index:4}' +
       '#omni-ios-cursor{position:fixed;width:22px;height:22px;pointer-events:none;z-index:2147483642;left:50%;top:50%}' +
       '#omni-ios-mdock{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:5px 8px;background:rgba(15,23,42,.9);border:1px solid rgba(108,140,255,.6);border-radius:16px;pointer-events:auto}' +
       '#omni-ios-mdock button{border:0;border-radius:11px;padding:6px 10px;font-size:12px;font-weight:600;color:#fff;background:#1e293b}' +
-      '.omni-panel{position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:max(10px,env(safe-area-inset-left));width:min(350px,calc(100% - 20px));max-height:calc(100% - 76px);display:none;flex-direction:column;overflow:hidden;padding:0;border-radius:16px;background:rgba(15,23,42,.95);border:1px solid rgba(108,140,255,.65);color:#f1f5f9;font-size:12.5px;z-index:2147483644;pointer-events:auto;touch-action:pan-y;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.55)}' +
+      '.omni-panel{position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:max(10px,env(safe-area-inset-left));width:min(350px,calc(100% - 20px));max-height:calc(100% - 76px);display:none;flex-direction:column;overflow:hidden;padding:0;border-radius:18px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.45);color:#f1f5f9;font-size:12.5px;z-index:2147483644;pointer-events:auto;touch-action:pan-y;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 36px rgba(0,0,0,.6)}' +
       '.omni-panel.open{display:flex}' +
       '.omni-panel h4{margin:0;padding:9px 12px;border-bottom:1px solid rgba(148,163,184,.25);font-size:13px;color:#93c5fd;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:grab;touch-action:none;flex:0 0 auto;user-select:none;-webkit-user-select:none;background:rgba(30,41,59,.78)}' +
       '.omni-panel h4:active{cursor:grabbing}' +
@@ -542,8 +543,8 @@
     function getReservedRects(st, sc) {
       var ins = getStageSafeInsets();
       var lsc = clampBtnScale(layout.leftScale || 1.0);
-      var lw = 148 * sc * lsc, lh = 148 * sc * lsc;
-      var rw = 134 * sc, rh = 134 * sc;
+      var lw = 136 * sc * lsc, lh = 136 * sc * lsc;
+      var rw = 125 * sc, rh = 125 * sc;
       var topH = ins.top + 46;
       var defLeft = {
         x: layout.leftX !== null ? Math.max(ins.left, Math.min(st.w - ins.right - lw, layout.leftX)) : (ins.left + 6),
