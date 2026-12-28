@@ -17,14 +17,13 @@ targets:
           - Info.plist
       - path: OmniPlayRPG/WebAssets
         type: folder
-    info:
-      path: OmniPlayRPG/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: OmniPlayRPG/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.omniplay.rpgmaker.ios
         PRODUCT_NAME: OmniPlayRPG
-        MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "202612290600"
+        MARKETING_VERSION: "2.1.0"
+        CURRENT_PROJECT_VERSION: "202612290612"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO

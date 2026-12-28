@@ -25,8 +25,11 @@ jobs:
           fi
           xcodegen generate
           BUILD_VER="$(date -u +%Y%m%d%H%M)"
-          SHORT_VER="2.0.${GITHUB_RUN_NUMBER:-0}"
-          echo "Building OmniPlayRPG v${SHORT_VER} (CFBundleVersion=${BUILD_VER}) — in-place upgrade safe!"
+          SHORT_VER="2.1.${GITHUB_RUN_NUMBER:-0}"
+          IPA_NAME="OmniPlay-RPG-iOS-v${SHORT_VER}.ipa"
+          echo "SHORT_VER=${SHORT_VER}" >> "$GITHUB_ENV"
+          echo "IPA_NAME=${IPA_NAME}" >> "$GITHUB_ENV"
+          echo "Building OmniPlayRPG v${SHORT_VER} (CFBundleVersion=${BUILD_VER}) -> ${IPA_NAME}"
           xcodebuild \
             -project OmniPlayRPG.xcodeproj \
             -scheme OmniPlayRPG \
@@ -42,15 +45,27 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             build
 
-          rm -rf Payload OmniPlay-RPG-iOS.ipa
+          APP_PLIST="build/Build/Products/Release-iphoneos/OmniPlayRPG.app/Info.plist"
+          echo "=== Verifying bundled Info.plist ==="
+          PLIST_DUMP="$(plutil -p "$APP_PLIST")"
+          echo "$PLIST_DUMP"
+          for KEY in UILaunchScreen UIApplicationSceneManifest UIViewControllerBasedStatusBarAppearance UIRequiresFullScreen; do
+            if ! echo "$PLIST_DUMP" | grep -q "\"${KEY}\""; then
+              echo "ERROR: Missing required key '${KEY}' in bundled Info.plist!" >&2
+              exit 1
+            fi
+          done
+          echo "OK: All fullscreen/scene keys verified inside bundled Info.plist."
+
+          rm -rf Payload OmniPlay-RPG-iOS*.ipa
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/OmniPlayRPG.app Payload/
-          zip -qry OmniPlay-RPG-iOS.ipa Payload
-          ls -lh OmniPlay-RPG-iOS.ipa
+          zip -qry "${IPA_NAME}" Payload
+          ls -lh "${IPA_NAME}"
 
-      - name: Upload OmniPlay-RPG-iOS.ipa Artifact
+      - name: Upload versioned OmniPlay RPG .ipa Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OmniPlay-RPG-iOS-ipa
-          path: "**/OmniPlay-RPG-iOS.ipa"
+          name: OmniPlay-RPG-iOS-v${{ env.SHORT_VER }}
+          path: "**/${{ env.IPA_NAME }}"
           if-no-files-found: error

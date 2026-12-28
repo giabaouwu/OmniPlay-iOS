@@ -605,6 +605,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
     private let searchController = UISearchController(searchResultsController: nil)
     private let statusDot = UIView()
     private let statusLbl = UILabel()
+    private let verLbl = UILabel()
     private let ipLbl = UILabel()
     private let filterSeg = UISegmentedControl(items: ["Tất cả", "Stream PC", "MV / MZ"])
 
@@ -640,12 +641,20 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         fetchRemoteGames()
     }
 
+    private func updateVersionLabel() {
+        let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1"
+        let w = Int(view.bounds.width.rounded())
+        let h = Int(view.bounds.height.rounded())
+        verLbl.text = "v\(ver) • \(w)×\(h)"
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if let hdr = tableView.tableHeaderView, hdr.frame.width != tableView.bounds.width, tableView.bounds.width > 0 {
             hdr.frame.size.width = tableView.bounds.width
             tableView.tableHeaderView = hdr
         }
+        updateVersionLabel()
     }
 
     private func buildHeaderCard() {
@@ -672,6 +681,16 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         statusLbl.text = "Đang kết nối Laptop (0 MB iPhone)…"
         statusLbl.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(statusLbl)
+
+        verLbl.font = .monospacedDigitSystemFont(ofSize: 10.5, weight: .semibold)
+        verLbl.textColor = UIColor.white.withAlphaComponent(0.75)
+        verLbl.backgroundColor = UIColor.black.withAlphaComponent(0.28)
+        verLbl.layer.cornerRadius = 8
+        verLbl.clipsToBounds = true
+        verLbl.textAlignment = .center
+        verLbl.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(verLbl)
+        updateVersionLabel()
 
         ipLbl.font = .monospacedDigitSystemFont(ofSize: 15, weight: .bold)
         ipLbl.textColor = .white
@@ -711,7 +730,12 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
 
             statusLbl.centerYAnchor.constraint(equalTo: statusDot.centerYAnchor),
             statusLbl.leadingAnchor.constraint(equalTo: statusDot.trailingAnchor, constant: 7),
-            statusLbl.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -15),
+            statusLbl.trailingAnchor.constraint(lessThanOrEqualTo: verLbl.leadingAnchor, constant: -8),
+
+            verLbl.centerYAnchor.constraint(equalTo: statusDot.centerYAnchor),
+            verLbl.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14),
+            verLbl.heightAnchor.constraint(equalToConstant: 20),
+            verLbl.widthAnchor.constraint(greaterThanOrEqualToConstant: 96),
 
             ipLbl.topAnchor.constraint(equalTo: statusLbl.bottomAnchor, constant: 4),
             ipLbl.leadingAnchor.constraint(equalTo: statusDot.leadingAnchor),
