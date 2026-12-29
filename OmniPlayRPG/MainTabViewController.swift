@@ -575,6 +575,48 @@ final class LocalLibraryViewController: UITableViewController, UIDocumentPickerD
         let player = PlayerViewController(localGame: filteredGames[indexPath.row])
         (tabBarController ?? self).present(player, animated: true)
     }
+
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let g = filteredGames[indexPath.row]
+        let del = UIContextualAction(style: .destructive, title: "Xóa") { [weak self] _, _, done in
+            self?.confirmDeleteLocalGame(g)
+            done(true)
+        }
+        del.image = UIImage(systemName: "trash.fill")
+        let cfg = UISwipeActionsConfiguration(actions: [del])
+        cfg.performsFirstActionWithFullSwipe = false
+        return cfg
+    }
+
+    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+        let g = filteredGames[indexPath.row]
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            let del = UIAction(title: "Xóa khỏi iPhone", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+                self?.confirmDeleteLocalGame(g)
+            }
+            return UIMenu(title: g.title, children: [del])
+        }
+    }
+
+    private func confirmDeleteLocalGame(_ g: LocalRpgGame) {
+        let alert = UIAlertController(
+            title: "Xóa game offline?",
+            message: "Xóa thư mục \"\(g.title)\" khỏi OmniPlay RPG / Games trên iPhone? (Không thể hoàn tác)",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Xóa", style: .destructive) { [weak self] _ in
+            do {
+                try FileManager.default.removeItem(at: g.rootURL)
+                self?.reloadGames()
+            } catch {
+                let err = UIAlertController(title: "Không xóa được", message: error.localizedDescription, preferredStyle: .alert)
+                err.addAction(UIAlertAction(title: "Đóng", style: .default))
+                self?.present(err, animated: true)
+            }
+        })
+        present(alert, animated: true)
+    }
 }
 
 // MARK: - Tab 2: Zero-Storage Remote Play from Windows Laptop (OmniPlay-PC-Server)
@@ -626,7 +668,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         searchController.searchBar.placeholder = "Tìm game trên Laptop Windows…"
         navigationItem.searchController = searchController
 
-        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "⚡ Cập nhật", style: .plain, target: self, action: #selector(manualSyncOta))
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "⚡ OTA", style: .plain, target: self, action: #selector(manualSyncOta))
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(fetchRemoteGames)),
             UIBarButtonItem(image: UIImage(systemName: "doc.text.magnifyingglass"), style: .plain, target: self, action: #selector(openRemoteLogs)),
@@ -952,5 +994,59 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         if let u = URL(string: "\(serverBaseURL)\(path)") {
             (tabBarController ?? self).present(PlayerViewController(remoteURL: u), animated: true)
         }
+    }
+
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let g = filteredGames[indexPath.row]
+        let del = UIContextualAction(style: .destructive, title: "Gỡ") { [weak self] _, _, done in
+            self?.confirmRemoveRemoteGame(g)
+            done(true)
+        }
+        del.image = UIImage(systemName: "trash.fill")
+        let cfg = UISwipeActionsConfiguration(actions: [del])
+        cfg.performsFirstActionWithFullSwipe = false
+        return cfg
+    }
+
+    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+        let g = filteredGames[indexPath.row]
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            let del = UIAction(title: "Gỡ khỏi danh sách", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+                self?.confirmRemoveRemoteGame(g)
+            }
+            return UIMenu(title: g.title, children: [del])
+        }
+    }
+
+    private func confirmRemoveRemoteGame(_ g: RemoteGame) {
+        let alert = UIAlertController(
+            title: "Gỡ khỏi danh sách?",
+            message: "Gỡ \"\(g.title)\" khỏi danh sách OmniPlay?\n\nLưu ý: File game và bản Save trên ổ cứng Laptop VẪN ĐƯỢC GIỮ NGUYÊN (không bị xóa).",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Gỡ", style: .destructive) { [weak self] _ in
+            guard let self = self, let url = URL(string: "\(self.serverBaseURL)/api/games/\(g.id)") else { return }
+            var req = URLRequest(url: url)
+            req.httpMethod = "DELETE"
+            req.timeoutInterval = 5.0
+            URLSession.shared.dataTask(with: req) { [weak self] _, resp, err in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                    if err != nil || code >= 400 {
+                        let e = UIAlertController(title: "Không gỡ được", message: err?.localizedDescription ?? "HTTP \(code)", preferredStyle: .alert)
+                        e.addAction(UIAlertAction(title: "Đóng", style: .default))
+                        self.present(e, animated: true)
+                        return
+                    }
+                    self.hapticLight.impactOccurred()
+                    self.allGames.removeAll { $0.id == g.id }
+                    self.refreshHeader()
+                    self.applyFilter()
+                }
+            }.resume()
+        })
+        present(alert, animated: true)
     }
 }

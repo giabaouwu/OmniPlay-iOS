@@ -21,6 +21,41 @@
     memFiles[clean.toLowerCase()] = { name: clean, data: preloaded[k] };
   });
 
+  // Emergency offline save stash (protects Laptop saves during Wi-Fi drops / sleep)
+  var unsyncedKey = 'omni_unsynced_saves_v1_' + String(cfg.gameId || 'default');
+  function loadUnsyncedMap() {
+    try {
+      var raw = localStorage.getItem(unsyncedKey);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (e) { return {}; }
+  }
+  function saveUnsyncedMap(map) {
+    try {
+      var keys = Object.keys(map || {});
+      if (!keys.length) {
+        localStorage.removeItem(unsyncedKey);
+        return true;
+      }
+      var s = JSON.stringify(map);
+      if (s.length > 1500000) return false;
+      localStorage.setItem(unsyncedKey, s);
+      return true;
+    } catch (e) { return false; }
+  }
+  if (cfg.saveApiUrl) {
+    var bootUnsynced = loadUnsyncedMap();
+    Object.keys(bootUnsynced).forEach(function (p) {
+      var item = bootUnsynced[p];
+      if (!item) return;
+      var k = String(item.path || p).replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
+      if (item.op === 'writeText') memFiles[k] = { name: item.path || p, data: String(item.data || ''), isBase64: false };
+      else if (item.op === 'writeBase64') memFiles[k] = { name: item.path || p, data: String(item.data || ''), isBase64: true };
+      else if (item.op === 'unlink') delete memFiles[k];
+    });
+  }
+
   function normRel(p) {
     var s = String(p || '').replace(/\\/g, '/').trim();
     s = s.replace(/^[a-zA-Z]:\//, '/').replace(/^\/+/, '');
@@ -96,42 +131,59 @@
     // 1. Windows Laptop PC-Server LAN persistence MUST come FIRST when cfg.saveApiUrl is set!
     // (CRITICAL FIX: Inside .ipa, webkit.messageHandlers.omniSaveFs used to be registered even for
     // remote Laptop URLs where localGame == nil, causing Swift to silently drop 100% of saves!)
-    // Also: WebKit silently REJECTS fetch(..., { keepalive: true }) when body >= 64 KB, so only
-    // enable keepalive for payloads < 48 KB, track in-flight saves & retry once on error.
+    // Note: Do NOT pass keepalive:true — WebKit caps cumulative in-flight keepalive bodies at 64 KB
+    // across parallel requests (file1 + .bak + global), causing silent Load failed rejections!
+    // window.__omniFlushSaves() already awaits all in-flight saves before exiting.
     if (cfg.saveApiUrl) {
       var rawLen = String(data || '').length;
-      var bodyStr = JSON.stringify({
+      var bodyObj = {
         op: op,
         path: path,
         data: data || '',
         isBase64: !!isBase64,
         newPath: newPath || ''
-      });
-      var useKeepAlive = bodyStr.length < 48000;
-      var sendSave = function (isRetry) {
+      };
+      var bodyStr = JSON.stringify(bodyObj);
+      var retryDelays = [300, 1500];
+      var sendSave = function (attempt) {
         return fetch(cfg.saveApiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          keepalive: useKeepAlive,
           body: bodyStr
         }).then(function (res) {
           if (!res || !res.ok) {
             throw new Error('HTTP ' + (res ? res.status : 0) + ' saving ' + path);
           }
+          var um = loadUnsyncedMap();
+          if (um && um[path]) {
+            delete um[path];
+            saveUnsyncedMap(um);
+          }
           notifySaveResult(op, path, rawLen, true, '');
         }).catch(function (err) {
           var em = err && err.message ? err.message : String(err);
-          reportClientLog('ERROR', 'SaveFS', 'Failed ' + op + ' ' + path + ' (' + bodyStr.length + 'B, retry=' + isRetry + '): ' + em, '');
-          if (!isRetry) {
+          reportClientLog('ERROR', 'SaveFS', 'Failed ' + op + ' ' + path + ' (' + bodyStr.length + 'B, attempt=' + attempt + '): ' + em, '');
+          if (attempt < retryDelays.length) {
             return new Promise(function (resolve) {
-              setTimeout(function () { resolve(sendSave(true)); }, 300);
+              setTimeout(function () { resolve(sendSave(attempt + 1)); }, retryDelays[attempt]);
             });
           }
-          notifySaveResult(op, path, rawLen, false, em);
+          // All retries failed: stash locally in localStorage so Wi-Fi drops NEVER lose saves!
+          var stashed = false;
+          if (op === 'writeText' || op === 'writeBase64' || op === 'unlink') {
+            var map = loadUnsyncedMap();
+            map[path] = { op: op, path: path, data: data || '', isBase64: !!isBase64, newPath: newPath || '', ts: Date.now() };
+            stashed = saveUnsyncedMap(map);
+          }
+          if (stashed && typeof window.__omniShowToast === 'function') {
+            window.__omniShowToast('⚠️ Mất Wi-Fi — đã giữ tạm save trên iPhone, tự đồng bộ lại khi có mạng!', 3800, 'warn');
+          } else {
+            notifySaveResult(op, path, rawLen, false, em);
+          }
         });
       };
       try {
-        var p = sendSave(false);
+        var p = sendSave(0);
         pendingSaves.push(p);
         p.then(function () {
           var idx = pendingSaves.indexOf(p);
@@ -279,20 +331,28 @@
     }
   });
 
+  function safeResumeCtx(ctx) {
+    if (!ctx || ctx.state === 'running') return;
+    try {
+      var p = ctx.resume();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
   function unlockIosAudio() {
     for (var i = 0; i < audioContexts.length; i++) {
-      try { if (audioContexts[i].state !== 'running') audioContexts[i].resume(); } catch (e) {}
+      safeResumeCtx(audioContexts[i]);
     }
   }
   window.addEventListener('touchstart', unlockIosAudio, { passive: true, capture: true });
   window.addEventListener('pointerdown', unlockIosAudio, { passive: true, capture: true });
   window.addEventListener('click', unlockIosAudio, { passive: true, capture: true });
 
-  // Prevent AbortError crashes in RPG Maker MZ on mobile WebKit, log all real unhandled rejections
+  // Prevent AbortError / iOS audio-device hiccups from crashing RPG Maker MZ/MV on mobile WebKit
   window.addEventListener('unhandledrejection', function (e) {
     var r = e.reason;
     var msg = r && (r.message || String(r));
-    if ((r && r.name === 'AbortError') || (msg && /play\(\)|interrupted|not allowed/i.test(msg))) {
+    if ((r && (r.name === 'AbortError' || r.name === 'InvalidStateError')) || (msg && /play\(\)|interrupted|not allowed|audio device|InvalidStateError/i.test(msg))) {
       e.preventDefault();
       return;
     }
@@ -303,22 +363,43 @@
   var omniProcess = {
     platform: 'win32',
     arch: 'x64',
+    version: 'v18.17.0',
     versions: { nw: '0.72.0', 'node-webkit': '0.72.0', node: '18.17.0', chromium: '114.0.0.0' },
+    argv: [],
+    argv0: 'nw',
+    pid: 1000,
+    browser: true,
     execPath: '/game/index.html',
     mainModule: { filename: '/game/index.html' },
     cwd: function () { return '/game'; },
     env: { LOCALAPPDATA: '/save', APPDATA: '/save', USERPROFILE: '/game', HOME: '/game' },
+    on: function () { return omniProcess; },
+    once: function () { return omniProcess; },
+    off: function () { return omniProcess; },
+    removeListener: function () { return omniProcess; },
+    exit: function () {},
+    stdout: { write: function () {} },
+    stderr: { write: function () {} },
     nextTick: function (fn) { var args = Array.prototype.slice.call(arguments, 1); Promise.resolve().then(function () { fn.apply(null, args); }); },
     hrtime: function (prev) { var ms = Date.now(); var s = Math.floor(ms / 1000), ns = (ms % 1000) * 1e6; if (prev) { s -= prev[0]; ns -= prev[1]; if (ns < 0) { s--; ns += 1e9; } } return [s, ns]; },
     memoryUsage: function () { return { rss: 64 * 1048576, heapTotal: 32 * 1048576, heapUsed: 16 * 1048576, external: 0 }; }
   };
   window.process = window.process || omniProcess;
+  function exitGameCleanly() {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.omniNav) {
+        window.webkit.messageHandlers.omniNav.postMessage('close');
+        return;
+      }
+    } catch (e) {}
+    if (cfg.backUrl) location.href = cfg.backUrl;
+  }
   window.nw = window.nw || {
-    App: { argv: [], dataPath: '/save', quit: function () { if (cfg.backUrl) location.href = cfg.backUrl; } },
+    App: { argv: [], dataPath: '/save', quit: exitGameCleanly },
     Shell: { openExternal: function () {} },
     Clipboard: { get: function () { return { get: function () { return ''; }, set: function () {} }; } },
     Screen: { Init: function () {}, screens: [{ bounds: { x: 0, y: 0, width: 1280, height: 720 } }] },
-    Window: { get: function () { return { x: 0, y: 0, width: 1280, height: 720, title: document.title || '', isFullscreen: true, isKioskMode: false, showDevTools: function () {}, enterFullscreen: function () {}, leaveFullscreen: function () {}, maximize: function () {}, unmaximize: function () {}, minimize: function () {}, restore: function () {}, focus: function () {}, blur: function () {}, setAlwaysOnTop: function () {}, setResizable: function () {}, resizeTo: function () {}, moveTo: function () {}, setMinimumSize: function () {}, on: function () {}, once: function () {}, removeListener: function () {}, close: function () {} }; } }
+    Window: { get: function () { return { x: 0, y: 0, width: 1280, height: 720, title: document.title || '', isFullscreen: true, isKioskMode: false, showDevTools: function () {}, enterFullscreen: function () {}, leaveFullscreen: function () {}, maximize: function () {}, unmaximize: function () {}, minimize: function () {}, restore: function () {}, focus: function () {}, blur: function () {}, setAlwaysOnTop: function () {}, setResizable: function () {}, resizeTo: function () {}, moveTo: function () {}, setMinimumSize: function () {}, on: function () {}, once: function () {}, removeListener: function () {}, close: exitGameCleanly }; } }
   };
 
   // Lightweight Buffer polyfill for RPG Maker MV/MZ plugins (encryption, compression, save converters)
@@ -524,7 +605,12 @@
   function makeTypedNoop(sig) {
     var s = String(sig || '').trim();
     if (/^(?:const\s+)?(?:char|wchar_t)\s*\*|^str(?:ing)?\b/i.test(s)) return function () { return ''; };
-    if (/^bool\b/i.test(s)) return function () { return false; };
+    if (/^bool\b/i.test(s)) {
+      if (/(?:SteamAPI_Init|Subscribed|AppInstalled|DlcInstalled)/i.test(s) && !/(?:RestartApp|Banned|Overlay|LowViolence|FreeWeekend|FamilySharing)/i.test(s)) {
+        return function () { return true; };
+      }
+      return function () { return false; };
+    }
     if (/^void\b/i.test(s)) return function () { return undefined; };
     return function () { return 0; };
   }
@@ -675,7 +761,59 @@
     return wrapped;
   }
 
+  function wrapSpineAnimProto(proto, methodName) {
+    if (!proto || typeof proto[methodName] !== 'function' || proto[methodName].__omniSafeSpine) return;
+    var orig = proto[methodName];
+    var wrapped = function () {
+      try {
+        return orig.apply(this, arguments);
+      } catch (e) {
+        var msg = (e && e.message) || String(e);
+        if (/animation not found/i.test(msg)) {
+          reportClientLog('WARN', 'Spine.' + methodName, msg, '');
+          return {
+            trackIndex: arguments[0] || 0,
+            animation: { name: String(arguments[1] || ''), duration: 0 },
+            loop: !!arguments[2],
+            timeScale: 1,
+            alpha: 1,
+            plainAlpha: 1,
+            trackTime: 0,
+            trackEnd: 0,
+            animationStart: 0,
+            animationEnd: 0,
+            animationLast: 0,
+            nextAnimationLast: 0,
+            delay: 0,
+            mixTime: 0,
+            mixDuration: 0,
+            next: null,
+            mixingFrom: null,
+            isComplete: function () { return true; },
+            listener: null
+          };
+        }
+        throw e;
+      }
+    };
+    wrapped.__omniSafeSpine = true;
+    proto[methodName] = wrapped;
+  }
+
+  function patchSpineGuards() {
+    var sp = window.PIXI && window.PIXI.spine;
+    if (!sp) return;
+    var coreProto = sp.core && sp.core.AnimationState && sp.core.AnimationState.prototype;
+    var legacyProto = sp.AnimationState && sp.AnimationState.prototype;
+    [coreProto, legacyProto].forEach(function (p) {
+      if (!p) return;
+      wrapSpineAnimProto(p, 'setAnimation');
+      wrapSpineAnimProto(p, 'addAnimation');
+    });
+  }
+
   function patchRpgMakerSaves() {
+    patchSpineGuards();
     // Patch MV Decrypter & MZ Utils so fallback unencrypted/silent audio never triggers "Error: Header is wrong"!
     if (window.Decrypter && typeof Decrypter.decryptArrayBuffer === 'function' && !Decrypter.decryptArrayBuffer.__omniSafeDecrypt) {
       Decrypter.decryptArrayBuffer = wrapDecryptFn(Decrypter.decryptArrayBuffer);
@@ -882,11 +1020,7 @@
         navigator.audioSession.type = 'playback';
       }
     } catch (e) {}
-    collectOfflineAudioContexts().forEach(function (ctx) {
-      if (ctx && ctx.state !== 'running') {
-        try { ctx.resume(); } catch (e) {}
-      }
-    });
+    collectOfflineAudioContexts().forEach(safeResumeCtx);
     if (pausedAudioEls.length) {
       var toResume = pausedAudioEls.splice(0, pausedAudioEls.length);
       toResume.forEach(function (el) {
@@ -915,9 +1049,55 @@
       } catch (e) {}
     };
   }
+  var resyncRunning = false;
+  function flushUnsyncedSaves() {
+    if (!cfg.saveApiUrl || resyncRunning) return Promise.resolve(0);
+    var map = loadUnsyncedMap();
+    var keys = Object.keys(map);
+    if (!keys.length) return Promise.resolve(0);
+    resyncRunning = true;
+    var synced = 0;
+    return Promise.all(keys.map(function (k) {
+      var item = map[k];
+      if (!item) { delete map[k]; return Promise.resolve(); }
+      return fetch(cfg.saveApiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          op: item.op,
+          path: item.path || k,
+          data: item.data || '',
+          isBase64: !!item.isBase64,
+          newPath: item.newPath || ''
+        })
+      }).then(function (res) {
+        if (res && res.ok) {
+          delete map[k];
+          synced++;
+        }
+      }).catch(function () {});
+    })).then(function () {
+      saveUnsyncedMap(map);
+      resyncRunning = false;
+      if (synced > 0 && typeof window.__omniShowToast === 'function') {
+        window.__omniShowToast('☁️ Đã tự đồng bộ lại ' + synced + ' file save về Laptop!', 2600, 'ok');
+      }
+      return synced;
+    }).catch(function () {
+      resyncRunning = false;
+      return synced;
+    });
+  }
+  window.__omniResyncSaves = flushUnsyncedSaves;
+  window.addEventListener('online', function () { flushUnsyncedSaves(); });
+  if (cfg.saveApiUrl) {
+    setTimeout(flushUnsyncedSaves, 1200);
+  }
+
   if (typeof window.__omniAppForeground !== 'function') {
     window.__omniAppForeground = function () {
       resumeOfflineAudio();
+      flushUnsyncedSaves();
       setTimeout(resumeOfflineAudio, 200);
     };
   }

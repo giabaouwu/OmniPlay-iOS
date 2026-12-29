@@ -143,6 +143,7 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
         let fileURL = resolveIgnoreCase(base: game.webRootURL, rel: rel)
             ?? (game.rootURL != game.webRootURL ? resolveIgnoreCase(base: game.rootURL, rel: rel) : nil)
             ?? findAlternateEncrypted(base: game.webRootURL, rel: rel)
+            ?? (game.rootURL != game.webRootURL ? findAlternateEncrypted(base: game.rootURL, rel: rel) : nil)
 
         guard let target = fileURL else {
             let low = rel.lowercased()
@@ -150,7 +151,7 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
                 respond(urlSchemeTask, url: url, data: Self.blankPng, mime: "image/png")
                 return
             }
-            if low.hasSuffix(".ogg") || low.hasSuffix(".m4a") || low.hasSuffix(".mp3") || low.hasSuffix(".wav") || low.hasSuffix(".rpgmvo") {
+            if low.hasSuffix(".ogg") || low.hasSuffix(".m4a") || low.hasSuffix(".mp3") || low.hasSuffix(".wav") || low.hasSuffix(".rpgmvo") || low.hasSuffix(".rpgmvm") || low.hasSuffix(".ogg_") || low.hasSuffix(".m4a_") {
                 respond(urlSchemeTask, url: url, data: Self.silentWav, mime: "audio/wav")
                 return
             }
@@ -265,9 +266,14 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
         let alts: [String]
         switch ext {
         case "png": alts = ["rpgmvp", "png_"]
-        case "ogg": alts = ["rpgmvo", "ogg_", "m4a", "rpgmvm", "mp3"]
-        case "m4a": alts = ["rpgmvm", "m4a_", "ogg", "rpgmvo", "mp3"]
-        case "rpgmvp", "png_": alts = ["png"]
+        case "rpgmvp": alts = ["png", "png_"]
+        case "png_": alts = ["png", "rpgmvp"]
+        case "ogg": alts = ["rpgmvo", "ogg_", "m4a", "rpgmvm", "m4a_", "mp3"]
+        case "m4a": alts = ["rpgmvm", "m4a_", "ogg", "rpgmvo", "ogg_", "mp3"]
+        case "rpgmvm": alts = ["m4a", "m4a_", "rpgmvo", "ogg", "ogg_", "mp3"]
+        case "m4a_": alts = ["m4a", "rpgmvm", "ogg_", "ogg", "rpgmvo", "mp3"]
+        case "rpgmvo": alts = ["ogg", "ogg_", "m4a", "rpgmvm", "m4a_", "mp3"]
+        case "ogg_": alts = ["ogg", "rpgmvo", "m4a", "m4a_", "rpgmvm", "mp3"]
         default: alts = []
         }
         for a in alts {
