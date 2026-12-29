@@ -1,0 +1,578 @@
+import UIKit
+
+/// AList-inspired OLED Remote File Browser for Laptop Windows
+/// - Lists drives, ALL folders, and ALL files (with sizes, icons & RPG Maker engine badges)
+/// - Breadcrumb bar for 1-tap jump to any parent folder
+/// - 1-tap extract for .zip / .rar / .7z (keeps original archive AND extracted folder!)
+/// - 1-tap "Quét & Thêm thư mục này" to add games straight into the library
+final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating {
+
+    private struct Breadcrumb: Decodable {
+        let name: String
+        let path: String
+    }
+
+    private struct Stats: Decodable {
+        let dirs: Int
+        let archives: Int
+        let files: Int
+    }
+
+    private struct BrowseEntry: Decodable {
+        let name: String
+        let path: String
+        let isDir: Bool?
+        let kind: String?
+        let ext: String?
+        let size: Int64?
+        let badge: String?
+        let canExtract: Bool?
+    }
+
+    private struct BrowseResp: Decodable {
+        let path: String
+        let parent: String?
+        let breadcrumbs: [Breadcrumb]?
+        let stats: Stats?
+        let entries: [BrowseEntry]
+    }
+
+    private struct ScanResp: Decodable {
+        let added: Int?
+        let error: String?
+    }
+
+    private struct ExtractResp: Decodable {
+        let ok: Bool
+        let error: String?
+        let needPassword: Bool?
+        let extractedName: String?
+        let extractedDir: String?
+        let tool: String?
+        let added: Int?
+        let games: [String]?
+    }
+
+    private let serverBaseURL: String
+    private let onLibraryChanged: (() -> Void)?
+
+    private var currentPath: String = ""
+    private var parentPath: String = ""
+    private var breadcrumbs: [Breadcrumb] = []
+    private var allEntries: [BrowseEntry] = []
+    private var filteredEntries: [BrowseEntry] = []
+
+    private let searchController = UISearchController(searchResultsController: nil)
+    private let crumbScroll = UIScrollView()
+    private let crumbStack = UIStackView()
+    private let statsLabel = UILabel()
+    private let tableView = UITableView(frame: .zero, style: .plain)
+    private let footerBar = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterialDark))
+    private let scanBtn = UIButton(type: .system)
+    private let refreshCtrl = UIRefreshControl()
+    private let loadingOverlay = UIView()
+    private let loadingLabel = UILabel()
+
+    private let bgCol = UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0)
+    private let cardCol = UIColor(red: 0.067, green: 0.094, blue: 0.153, alpha: 1.0)
+    private let accentCol = UIColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1.0)
+    private let emeraldCol = UIColor(red: 0.063, green: 0.725, blue: 0.506, alpha: 1.0)
+    private let amberCol = UIColor(red: 0.961, green: 0.620, blue: 0.043, alpha: 1.0)
+    private let violetCol = UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1.0)
+    private let subCol = UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 1.0)
+
+    init(serverBaseURL: String, initialPath: String = "", onLibraryChanged: (() -> Void)? = nil) {
+        self.serverBaseURL = serverBaseURL
+        self.currentPath = initialPath
+        self.onLibraryChanged = onLibraryChanged
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        view.backgroundColor = bgCol
+        title = "Tệp Laptop (AList)"
+
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Đóng", style: .plain, target: self, action: #selector(closeSelf))
+        navigationItem.rightBarButtonItems = [
+            UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(reloadCurrent)),
+            UIBarButtonItem(image: UIImage(systemName: "arrow.up.circle"), style: .plain, target: self, action: #selector(goUp))
+        ]
+
+        searchController.searchResultsUpdater = self
+        searchController.obscuresBackgroundDuringPresentation = false
+        searchController.searchBar.placeholder = "Lọc tên thư mục, file, .zip, .rar…"
+        navigationItem.searchController = searchController
+        navigationItem.hidesSearchBarWhenScrolling = false
+
+        setupLayout()
+        loadDirectory(currentPath)
+    }
+
+    private func setupLayout() {
+        // Breadcrumb bar
+        crumbScroll.showsHorizontalScrollIndicator = false
+        crumbScroll.alwaysBounceHorizontal = true
+        crumbScroll.backgroundColor = cardCol
+        crumbScroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(crumbScroll)
+
+        crumbStack.axis = .horizontal
+        crumbStack.spacing = 4
+        crumbStack.alignment = .center
+        crumbStack.translatesAutoresizingMaskIntoConstraints = false
+        crumbScroll.addSubview(crumbStack)
+
+        // Stats strip
+        statsLabel.font = .systemFont(ofSize: 11.5, weight: .semibold)
+        statsLabel.textColor = subCol
+        statsLabel.backgroundColor = bgCol
+        statsLabel.text = "  Đang đọc danh sách tệp…"
+        statsLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(statsLabel)
+
+        // Table
+        tableView.backgroundColor = bgCol
+        tableView.separatorColor = UIColor.white.withAlphaComponent(0.08)
+        tableView.separatorInset = UIEdgeInsets(top: 0, left: 60, bottom: 0, right: 14)
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.rowHeight = 64
+        tableView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: 92, right: 0)
+        tableView.scrollIndicatorInsets = UIEdgeInsets(top: 0, left: 0, bottom: 78, right: 0)
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(tableView)
+
+        refreshCtrl.tintColor = accentCol
+        refreshCtrl.addTarget(self, action: #selector(reloadCurrent), for: .valueChanged)
+        tableView.refreshControl = refreshCtrl
+
+        // Floating bottom bar
+        footerBar.layer.borderWidth = 0.5
+        footerBar.layer.borderColor = UIColor.white.withAlphaComponent(0.14).cgColor
+        footerBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(footerBar)
+
+        scanBtn.setTitle("✅ Quét & Thêm game ở thư mục này", for: .normal)
+        scanBtn.setTitleColor(.white, for: .normal)
+        scanBtn.titleLabel?.font = .systemFont(ofSize: 14.5, weight: .bold)
+        scanBtn.backgroundColor = emeraldCol
+        scanBtn.layer.cornerRadius = 14
+        scanBtn.addTarget(self, action: #selector(scanCurrentDir), for: .touchUpInside)
+        scanBtn.translatesAutoresizingMaskIntoConstraints = false
+        footerBar.contentView.addSubview(scanBtn)
+
+        // Loading overlay (for extracting huge game archives)
+        loadingOverlay.backgroundColor = UIColor.black.withAlphaComponent(0.68)
+        loadingOverlay.isHidden = true
+        loadingOverlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(loadingOverlay)
+
+        let box = UIView()
+        box.backgroundColor = cardCol
+        box.layer.cornerRadius = 18
+        box.layer.borderWidth = 1
+        box.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
+        box.translatesAutoresizingMaskIntoConstraints = false
+        loadingOverlay.addSubview(box)
+
+        let spinner = UIActivityIndicatorView(style: .large)
+        spinner.color = accentCol
+        spinner.startAnimating()
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(spinner)
+
+        loadingLabel.text = "Đang giải nén trên Laptop…"
+        loadingLabel.textColor = .white
+        loadingLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
+        loadingLabel.textAlignment = .center
+        loadingLabel.numberOfLines = 0
+        loadingLabel.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(loadingLabel)
+
+        NSLayoutConstraint.activate([
+            crumbScroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            crumbScroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            crumbScroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            crumbScroll.heightAnchor.constraint(equalToConstant: 42),
+
+            crumbStack.topAnchor.constraint(equalTo: crumbScroll.topAnchor),
+            crumbStack.bottomAnchor.constraint(equalTo: crumbScroll.bottomAnchor),
+            crumbStack.leadingAnchor.constraint(equalTo: crumbScroll.leadingAnchor, constant: 12),
+            crumbStack.trailingAnchor.constraint(equalTo: crumbScroll.trailingAnchor, constant: -12),
+            crumbStack.heightAnchor.constraint(equalTo: crumbScroll.heightAnchor),
+
+            statsLabel.topAnchor.constraint(equalTo: crumbScroll.bottomAnchor),
+            statsLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
+            statsLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+            statsLabel.heightAnchor.constraint(equalToConstant: 26),
+
+            tableView.topAnchor.constraint(equalTo: statsLabel.bottomAnchor),
+            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            footerBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            footerBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            footerBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            scanBtn.topAnchor.constraint(equalTo: footerBar.contentView.topAnchor, constant: 10),
+            scanBtn.leadingAnchor.constraint(equalTo: footerBar.contentView.leadingAnchor, constant: 14),
+            scanBtn.trailingAnchor.constraint(equalTo: footerBar.contentView.trailingAnchor, constant: -14),
+            scanBtn.heightAnchor.constraint(equalToConstant: 46),
+            scanBtn.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
+
+            loadingOverlay.topAnchor.constraint(equalTo: view.topAnchor),
+            loadingOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            loadingOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            loadingOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            box.centerXAnchor.constraint(equalTo: loadingOverlay.centerXAnchor),
+            box.centerYAnchor.constraint(equalTo: loadingOverlay.centerYAnchor),
+            box.widthAnchor.constraint(equalToConstant: 260),
+
+            spinner.topAnchor.constraint(equalTo: box.topAnchor, constant: 22),
+            spinner.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+
+            loadingLabel.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 14),
+            loadingLabel.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
+            loadingLabel.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16),
+            loadingLabel.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -20)
+        ])
+    }
+
+    @objc private func closeSelf() {
+        dismiss(animated: true)
+    }
+
+    @objc private func reloadCurrent() {
+        loadDirectory(currentPath)
+    }
+
+    @objc private func goUp() {
+        if !currentPath.isEmpty {
+            loadDirectory(parentPath)
+        }
+    }
+
+    private func renderBreadcrumbs() {
+        crumbStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let list = breadcrumbs.isEmpty ? [Breadcrumb(name: "Ổ đĩa", path: "")] : breadcrumbs
+        for (idx, c) in list.enumerated() {
+            if idx > 0 {
+                let sep = UILabel()
+                sep.text = "›"
+                sep.font = .systemFont(ofSize: 13, weight: .bold)
+                sep.textColor = subCol
+                crumbStack.addArrangedSubview(sep)
+            }
+            let b = UIButton(type: .system)
+            b.setTitle(idx == 0 ? "💻 \(c.name)" : c.name, for: .normal)
+            let isLast = idx == list.count - 1
+            b.setTitleColor(isLast ? .white : UIColor(red: 0.58, green: 0.77, blue: 1.0, alpha: 1.0), for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 12.5, weight: isLast ? .bold : .semibold)
+            b.backgroundColor = isLast ? accentCol.withAlphaComponent(0.28) : UIColor.white.withAlphaComponent(0.06)
+            b.layer.cornerRadius = 9
+            b.contentEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10)
+            b.tag = idx
+            b.addTarget(self, action: #selector(onCrumbTapped(_:)), for: .touchUpInside)
+            crumbStack.addArrangedSubview(b)
+        }
+        DispatchQueue.main.async {
+            let maxX = max(0, self.crumbScroll.contentSize.width - self.crumbScroll.bounds.width)
+            self.crumbScroll.setContentOffset(CGPoint(x: maxX, y: 0), animated: true)
+        }
+    }
+
+    @objc private func onCrumbTapped(_ sender: UIButton) {
+        let idx = sender.tag
+        guard idx >= 0 && idx < breadcrumbs.count else { return }
+        loadDirectory(breadcrumbs[idx].path)
+    }
+
+    private func loadDirectory(_ path: String) {
+        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard let url = URL(string: "\(serverBaseURL)/api/browse?path=\(encoded)") else {
+            refreshCtrl.endRefreshing()
+            return
+        }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 10.0
+
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.refreshCtrl.endRefreshing()
+                guard let data = data, let parsed = try? JSONDecoder().decode(BrowseResp.self, from: data) else {
+                    self.statsLabel.text = "Không kết nối được Laptop: \(err?.localizedDescription ?? "Lỗi đọc")"
+                    return
+                }
+                self.currentPath = parsed.path
+                self.parentPath = parsed.parent ?? ""
+                self.breadcrumbs = parsed.breadcrumbs ?? [Breadcrumb(name: "Ổ đĩa", path: "")]
+                self.allEntries = parsed.entries
+                let isRoot = self.currentPath.isEmpty
+                self.scanBtn.isEnabled = !isRoot
+                self.scanBtn.alpha = isRoot ? 0.45 : 1.0
+                if let st = parsed.stats {
+                    if isRoot {
+                        self.statsLabel.text = "Chọn ổ đĩa Laptop Windows (\(st.dirs) ổ)"
+                    } else {
+                        self.statsLabel.text = "\(st.dirs) thư mục • \(st.archives) tệp nén (.zip/.rar/.7z) • \(st.files) tệp khác"
+                    }
+                } else {
+                    self.statsLabel.text = "\(parsed.entries.count) mục"
+                }
+                self.renderBreadcrumbs()
+                self.applyFilter()
+            }
+        }.resume()
+    }
+
+    private func applyFilter() {
+        let q = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        filteredEntries = q.isEmpty ? allEntries : allEntries.filter {
+            $0.name.lowercased().contains(q) || ($0.badge ?? "").lowercased().contains(q)
+        }
+        tableView.reloadData()
+    }
+
+    func updateSearchResults(for searchController: UISearchController) {
+        applyFilter()
+    }
+
+    private func setLoading(_ on: Bool, text: String = "") {
+        loadingOverlay.isHidden = !on
+        if !text.isEmpty { loadingLabel.text = text }
+    }
+
+    private func showAlert(title: String, msg: String) {
+        let ac = UIAlertController(title: title, message: msg, preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "OK", style: .default))
+        present(ac, animated: true)
+    }
+
+    @objc private func scanCurrentDir() {
+        guard !currentPath.isEmpty else {
+            showAlert(title: "Chọn thư mục trước", message: "Hãy mở vào một ổ đĩa hoặc thư mục chứa game trên Laptop.")
+            return
+        }
+        guard let url = URL(string: "\(serverBaseURL)/api/scan") else { return }
+        setLoading(true, text: "Đang quét tìm game RPG Maker…")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 60.0
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["path": currentPath])
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.setLoading(false)
+                guard let data = data, let parsed = try? JSONDecoder().decode(ScanResp.self, from: data) else {
+                    self.showAlert(title: "Lỗi quét thư mục", message: err?.localizedDescription ?? "Không kết nối được Laptop.")
+                    return
+                }
+                if let e = parsed.error, !e.isEmpty {
+                    self.showAlert(title: "Không quét được", message: e)
+                    return
+                }
+                let added = parsed.added ?? 0
+                self.onLibraryChanged?()
+                self.showAlert(
+                    title: added > 0 ? "Đã thêm / cập nhật \(added) game!" : "Quét xong",
+                    message: added > 0 ? "Quay lại danh sách Laptop PC để chơi ngay!" : "Không tìm thấy thư mục game RPG Maker hợp lệ nào ở đây."
+                )
+            }
+        }.resume()
+    }
+
+    private func promptExtractOptions(for entry: BrowseEntry) {
+        let sheet = UIAlertController(
+            title: entry.name,
+            message: "Giải nén trên Laptop (luôn giữ lại tệp nén gốc và tạo thư mục mới cạnh bên!)",
+            preferredStyle: .actionSheet
+        )
+        sheet.addAction(UIAlertAction(title: "📦 Giải nén & Tự thêm game (Giữ file gốc)", style: .default) { _ in
+            self.runExtract(entry: entry, autoScan: true, password: "")
+        })
+        sheet.addAction(UIAlertAction(title: "📂 Chỉ giải nén ra thư mục mới (Giữ file gốc)", style: .default) { _ in
+            self.runExtract(entry: entry, autoScan: false, password: "")
+        })
+        sheet.addAction(UIAlertAction(title: "🔐 Giải nén có mật khẩu…", style: .default) { _ in
+            self.promptPasswordAndExtract(entry: entry)
+        })
+        sheet.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
+    }
+
+    private func promptPasswordAndExtract(entry: BrowseEntry) {
+        let ac = UIAlertController(title: "Mật khẩu tệp nén", message: "Nhập mật khẩu cho \(entry.name):", preferredStyle: .alert)
+        ac.addTextField { tf in
+            tf.placeholder = "Mật khẩu…"
+            tf.isSecureTextEntry = true
+        }
+        ac.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Giải nén & Thêm game", style: .default) { _ in
+            let pw = ac.textFields?.first?.text ?? ""
+            self.runExtract(entry: entry, autoScan: true, password: pw)
+        })
+        present(ac, animated: true)
+    }
+
+    private func runExtract(entry: BrowseEntry, autoScan: Bool, password: String) {
+        guard let url = URL(string: "\(serverBaseURL)/api/extract") else { return }
+        setLoading(true, text: "Đang giải nén \(entry.name)\ntrên Laptop Windows…\n(Giữ nguyên file nén gốc)")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 300.0
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "path": entry.path,
+            "autoScan": autoScan,
+            "password": password
+        ])
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.setLoading(false)
+                guard let data = data, let parsed = try? JSONDecoder().decode(ExtractResp.self, from: data) else {
+                    self.showAlert(title: "Lỗi giải nén", message: err?.localizedDescription ?? "Không nhận được phản hồi từ Laptop.")
+                    return
+                }
+                if !parsed.ok {
+                    if parsed.needPassword == true {
+                        self.promptPasswordAndExtract(entry: entry)
+                        return
+                    }
+                    self.showAlert(title: "Giải nén thất bại", message: parsed.error ?? "Không rõ nguyên nhân.")
+                    return
+                }
+                let folderName = parsed.extractedName ?? "thư mục mới"
+                let added = parsed.added ?? 0
+                let tool = parsed.tool ?? ""
+                var msg = "Đã giải nén bằng \(tool) ra thư mục:\n• \(folderName)\n(Tệp nén gốc \(entry.name) vẫn được giữ nguyên!)"
+                if autoScan {
+                    msg += added > 0
+                        ? "\n\n✅ Đã tự thêm \(added) game vào thư viện!"
+                        : "\n\n(Không tự nhận diện được game RPG Maker bên trong — bạn có thể mở thư mục đó để kiểm tra.)"
+                }
+                self.loadDirectory(self.currentPath)
+                if added > 0 { self.onLibraryChanged?() }
+                self.showAlert(title: "🎉 Giải nén hoàn tất!", message: msg)
+            }
+        }.resume()
+    }
+
+    private func formatBytes(_ bytes: Int64) -> String {
+        if bytes <= 0 { return "" }
+        let kb = Double(bytes) / 1024.0
+        if kb < 1024 { return String(format: "%.0f KB", kb) }
+        let mb = kb / 1024.0
+        if mb < 1024 { return String(format: "%.1f MB", mb) }
+        return String(format: "%.2f GB", mb / 1024.0)
+    }
+
+    // MARK: - UITableViewDataSource / Delegate
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        filteredEntries.count
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "fileCell") ?? UITableViewCell(style: .subtitle, reuseIdentifier: "fileCell")
+        let entry = filteredEntries[indexPath.row]
+        let isDir = entry.isDir == true
+        let kind = entry.kind ?? (isDir ? "dir" : "file")
+        let canExtract = entry.canExtract == true
+
+        cell.backgroundColor = bgCol
+        let selBg = UIView()
+        selBg.backgroundColor = cardCol
+        cell.selectedBackgroundView = selBg
+
+        var cfg = UIListContentConfiguration.subtitleCell()
+        cfg.text = entry.name
+        cfg.textProperties.color = .white
+        cfg.textProperties.font = .systemFont(ofSize: 14.5, weight: isDir || canExtract ? .semibold : .regular)
+        cfg.textProperties.numberOfLines = 1
+        cfg.secondaryTextProperties.color = subCol
+        cfg.secondaryTextProperties.font = .systemFont(ofSize: 11.5, weight: .medium)
+
+        let iconName: String
+        let iconColor: UIColor
+        if kind == "drive" {
+            iconName = "externaldrive.fill"
+            iconColor = accentCol
+            cfg.secondaryText = "Ổ đĩa trên Laptop Windows"
+        } else if isDir {
+            iconName = "folder.fill"
+            iconColor = (entry.badge ?? "").isEmpty ? accentCol : emeraldCol
+            cfg.secondaryText = (entry.badge ?? "").isEmpty ? "Thư mục" : "🎮 \(entry.badge!)"
+            if !(entry.badge ?? "").isEmpty { cfg.secondaryTextProperties.color = emeraldCol }
+        } else if canExtract {
+            iconName = "doc.zipper"
+            iconColor = amberCol
+            let sz = formatBytes(entry.size ?? 0)
+            cfg.secondaryText = "Tệp nén \(entry.badge ?? "") • \(sz) • Chạm để giải nén"
+            cfg.secondaryTextProperties.color = amberCol
+        } else if kind == "exe" {
+            iconName = "app.badge"
+            iconColor = violetCol
+            cfg.secondaryText = "Ứng dụng • \(formatBytes(entry.size ?? 0))"
+        } else if kind == "image" {
+            iconName = "photo"
+            iconColor = emeraldCol
+            cfg.secondaryText = "Hình ảnh • \(formatBytes(entry.size ?? 0))"
+        } else if kind == "audio" {
+            iconName = "music.note"
+            iconColor = UIColor.systemPink
+            cfg.secondaryText = "Âm thanh • \(formatBytes(entry.size ?? 0))"
+        } else {
+            iconName = "doc.text"
+            iconColor = subCol
+            cfg.secondaryText = formatBytes(entry.size ?? 0).isEmpty ? "Tệp" : formatBytes(entry.size ?? 0)
+        }
+
+        cfg.image = UIImage(systemName: iconName)?.withRenderingMode(.alwaysTemplate)
+        cfg.imageProperties.tintColor = iconColor
+        cfg.imageProperties.maximumSize = CGSize(width: 28, height: 28)
+        cell.contentConfiguration = cfg
+
+        if canExtract {
+            let pill = UILabel()
+            pill.text = "Giải nén"
+            pill.font = .systemFont(ofSize: 11.5, weight: .bold)
+            pill.textColor = .black
+            pill.backgroundColor = amberCol
+            pill.textAlignment = .center
+            pill.layer.cornerRadius = 10
+            pill.clipsToBounds = true
+            pill.frame = CGRect(x: 0, y: 0, width: 68, height: 26)
+            cell.accessoryView = pill
+        } else if isDir {
+            cell.accessoryView = nil
+            cell.accessoryType = .disclosureIndicator
+        } else {
+            cell.accessoryView = nil
+            cell.accessoryType = .none
+        }
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        let entry = filteredEntries[indexPath.row]
+        if entry.isDir == true {
+            loadDirectory(entry.path)
+        } else if entry.canExtract == true {
+            promptExtractOptions(for: entry)
+        }
+    }
+}

@@ -629,6 +629,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "⚡ Cập nhật", style: .plain, target: self, action: #selector(manualSyncOta))
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(fetchRemoteGames)),
+            UIBarButtonItem(image: UIImage(systemName: "folder.badge.plus"), style: .plain, target: self, action: #selector(openRemoteFileBrowser)),
             UIBarButtonItem(image: UIImage(systemName: "network"), style: .plain, target: self, action: #selector(promptServerIP))
         ]
 
@@ -698,10 +699,10 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         ipLbl.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(ipLbl)
 
+        let browseBtn = makePillBtn(title: "📂 Duyệt file", bg: OmniTheme.emerald, border: nil, action: #selector(openRemoteFileBrowser))
+        let otaBtn = makePillBtn(title: "⚡ OTA", bg: OmniTheme.accent, border: nil, action: #selector(manualSyncOta))
         let ipBtn = makePillBtn(title: "Đổi IP", bg: UIColor.black.withAlphaComponent(0.32), border: UIColor.white.withAlphaComponent(0.18), action: #selector(promptServerIP))
-        let otaBtn = makePillBtn(title: "⚡ Cập nhật OTA", bg: OmniTheme.accent, border: nil, action: #selector(manualSyncOta))
-        let refreshBtn = makePillBtn(title: "🔄 Quét lại", bg: UIColor.black.withAlphaComponent(0.32), border: UIColor.white.withAlphaComponent(0.18), action: #selector(fetchRemoteGames))
-        let btnRow = UIStackView(arrangedSubviews: [ipBtn, otaBtn, refreshBtn])
+        let btnRow = UIStackView(arrangedSubviews: [browseBtn, otaBtn, ipBtn])
         btnRow.axis = .horizontal
         btnRow.spacing = 8
         btnRow.distribution = .fillEqually
@@ -785,6 +786,15 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
             statusLbl.text = "Chưa kết nối được Laptop Windows"
             statusLbl.textColor = UIColor.systemOrange
         }
+    }
+
+    @objc private func openRemoteFileBrowser() {
+        let browser = RemoteFileBrowserViewController(serverBaseURL: serverBaseURL) { [weak self] in
+            self?.fetchRemoteGames()
+        }
+        let nav = UINavigationController(rootViewController: browser)
+        nav.modalPresentationStyle = .fullScreen
+        (tabBarController ?? self).present(nav, animated: true)
     }
 
     @objc private func manualSyncOta() {
