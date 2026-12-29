@@ -350,8 +350,8 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         if !text.isEmpty { loadingLabel.text = text }
     }
 
-    private func showAlert(title: String, msg: String) {
-        let ac = UIAlertController(title: title, message: msg, preferredStyle: .alert)
+    private func showAlert(title: String, message: String) {
+        let ac = UIAlertController(title: title, message: message, preferredStyle: .alert)
         ac.addAction(UIAlertAction(title: "OK", style: .default))
         present(ac, animated: true)
     }
