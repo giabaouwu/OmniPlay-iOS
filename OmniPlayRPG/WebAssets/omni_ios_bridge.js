@@ -450,4 +450,64 @@
       }
     } catch (e) {}
   };
+
+  // 5. Offline RPG Maker MV / MZ iOS Background Audio Silence & Foreground Resume
+  // Covers iOS WKWebView AudioContext 'interrupted' state so switching apps silences game audio
+  // and returning restores audio instantly without losing game state.
+  var pausedAudioEls = [];
+  function collectOfflineAudioContexts() {
+    var list = [];
+    if (window.WebAudio && window.WebAudio._context) list.push(window.WebAudio._context);
+    if (window.Howler && window.Howler.ctx) list.push(window.Howler.ctx);
+    return list;
+  }
+  function resumeOfflineAudio() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (e) {}
+    collectOfflineAudioContexts().forEach(function (ctx) {
+      if (ctx && ctx.state !== 'running') {
+        try { ctx.resume(); } catch (e) {}
+      }
+    });
+    if (pausedAudioEls.length) {
+      var toResume = pausedAudioEls.splice(0, pausedAudioEls.length);
+      toResume.forEach(function (el) {
+        try {
+          var p = el.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) {}
+      });
+    }
+  }
+  if (typeof window.__omniAppBackground !== 'function') {
+    window.__omniAppBackground = function () {
+      collectOfflineAudioContexts().forEach(function (ctx) {
+        if (ctx && ctx.state === 'running') {
+          try { ctx.suspend(); } catch (e) {}
+        }
+      });
+      try {
+        var els = document.querySelectorAll('audio');
+        for (var i = 0; i < els.length; i++) {
+          if (!els[i].paused) {
+            pausedAudioEls.push(els[i]);
+            els[i].pause();
+          }
+        }
+      } catch (e) {}
+    };
+  }
+  if (typeof window.__omniAppForeground !== 'function') {
+    window.__omniAppForeground = function () {
+      resumeOfflineAudio();
+      setTimeout(resumeOfflineAudio, 200);
+    };
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) window.__omniAppBackground();
+    else window.__omniAppForeground();
+  });
 })();

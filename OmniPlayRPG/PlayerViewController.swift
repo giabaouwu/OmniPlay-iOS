@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import AVFoundation
 
 /// Fullscreen WKWebView Game Host supporting BOTH:
 /// 1) Offline RPG Maker MV / MZ / 2000 / 2003 stored in iPhone's Files app (`omniplay://local/...`)
@@ -98,7 +99,54 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
         super.viewWillDisappear(animated)
         if isBeingDismissed {
             AppDelegate.orientationLock = .allButUpsideDown
+            configureAudioSession(active: false)
             stopRemoteStreamIfNeeded()
+        }
+    }
+
+    private func configureAudioSession(active: Bool) {
+        let s = AVAudioSession.sharedInstance()
+        if active {
+            try? s.setCategory(.playback, mode: .default, options: [])
+            try? s.setActive(true)
+        } else {
+            try? s.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private func registerLifecycleObservers() {
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(handleAppBackground), name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleAppBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleAppForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleAppForeground), name: UIApplication.didBecomeActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleAudioInterruption(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+    }
+
+    @objc private func handleAppBackground() {
+        webView?.evaluateJavaScript("window.__omniAppBackground && window.__omniAppBackground()", completionHandler: nil)
+        configureAudioSession(active: false)
+    }
+
+    @objc private func handleAppForeground() {
+        configureAudioSession(active: true)
+        webView?.evaluateJavaScript("window.__omniAppForeground && window.__omniAppForeground()", completionHandler: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.webView?.evaluateJavaScript("window.__omniAppForeground && window.__omniAppForeground()", completionHandler: nil)
+        }
+    }
+
+    @objc private func handleAudioInterruption(_ note: Notification) {
+        guard let info = note.userInfo,
+              let rawType = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: rawType) else { return }
+        switch type {
+        case .began:
+            handleAppBackground()
+        case .ended:
+            handleAppForeground()
+        @unknown default:
+            break
         }
     }
 
@@ -107,6 +155,8 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
         view.backgroundColor = .black
         hapticLight.prepare()
         hapticMed.prepare()
+        configureAudioSession(active: true)
+        registerLifecycleObservers()
 
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -217,6 +267,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
     }
 
     deinit {
+        NotificationCenter.default.removeObserver(self)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "omniSaveFs")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "omniNav")
     }
