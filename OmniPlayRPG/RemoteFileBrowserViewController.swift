@@ -47,10 +47,13 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         let ok: Bool
         let error: String?
         let needPassword: Bool?
+        let alreadyExtracted: Bool?
         let extractedName: String?
         let extractedDir: String?
         let tool: String?
         let added: Int?
+        let reused: Int?
+        let updated: Int?
         let games: [String]?
     }
 
@@ -492,16 +495,35 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
                 }
                 let folderName = parsed.extractedName ?? "thư mục mới"
                 let added = parsed.added ?? 0
+                let reused = parsed.reused ?? 0
+                let updated = parsed.updated ?? 0
+                let alreadyExtracted = parsed.alreadyExtracted == true
                 let tool = parsed.tool ?? ""
-                var msg = "Đã giải nén bằng \(tool) ra thư mục:\n• \(folderName)\n(Tệp nén gốc \(entry.name) vẫn được giữ nguyên!)"
-                if autoScan {
-                    msg += added > 0
-                        ? "\n\n✅ Đã tự thêm \(added) game vào thư viện!"
-                        : "\n\n(Không tự nhận diện được game RPG Maker bên trong — bạn có thể mở thư mục đó để kiểm tra.)"
-                }
                 self.loadDirectory(self.currentPath)
-                if added > 0 { self.onLibraryChanged?() }
-                self.showAlert(title: "🎉 Giải nén hoàn tất!", message: msg)
+                if added > 0 || reused > 0 || updated > 0 { self.onLibraryChanged?() }
+                if alreadyExtracted {
+                    var msg = "Tệp \(entry.name) đã được giải nén sẵn ở thư mục:\n• \(folderName)\n\nOmniPlay đã tái sử dụng bản cũ (không tạo thư mục trùng & giữ nguyên toàn bộ Save, tệp nén gốc vẫn giữ nguyên)!"
+                    if autoScan {
+                        msg += added > 0
+                            ? "\n\n✅ Đã thêm lại \(added) game vào thư viện — chơi ngay với Save cũ!"
+                            : "\n\n✅ Game đã sẵn sàng trong thư viện — chơi ngay với Save cũ!"
+                    }
+                    self.showAlert(title: "📂 Đã có sẵn bản giải nén!", message: msg)
+                } else {
+                    var msg = "Đã giải nén bằng \(tool) ra thư mục:\n• \(folderName)\n(Tệp nén gốc \(entry.name) vẫn được giữ nguyên!)"
+                    if autoScan {
+                        if added > 0 {
+                            msg += "\n\n✅ Đã tự thêm \(added) game vào thư viện!"
+                        } else if reused > 0 {
+                            msg += "\n\n✅ Game đã có sẵn trong thư viện (giữ nguyên Save) — mở lên chơi ngay!"
+                        } else if updated > 0 {
+                            msg += "\n\n✅ Đã cập nhật đường dẫn game trong thư viện — mở lên chơi ngay!"
+                        } else {
+                            msg += "\n\n(Không tự nhận diện được game RPG Maker bên trong — bạn có thể mở thư mục đó để kiểm tra.)"
+                        }
+                    }
+                    self.showAlert(title: "🎉 Giải nén hoàn tất!", message: msg)
+                }
             }
         }.resume()
     }
