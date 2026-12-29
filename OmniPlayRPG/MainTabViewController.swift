@@ -642,11 +642,13 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         fetchRemoteGames()
     }
 
+    private let hapticLight = UIImpactFeedbackGenerator(style: .light)
+
     private func updateVersionLabel() {
-        let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1"
+        let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.4"
         let w = Int(view.bounds.width.rounded())
         let h = Int(view.bounds.height.rounded())
-        verLbl.text = "v\(ver) • \(w)×\(h)"
+        verLbl.text = "  v\(ver) • \(w)×\(h)  "
     }
 
     override func viewDidLayoutSubviews() {
@@ -756,6 +758,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
     }
 
     @objc private func onFilterChanged() {
+        hapticLight.impactOccurred()
         filterKind = FilterKind(rawValue: filterSeg.selectedSegmentIndex) ?? .all
         applyFilter()
     }
@@ -934,6 +937,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        hapticLight.impactOccurred()
         let g = filteredGames[indexPath.row]
         let path = g.mode == "stream" ? "/remote_stream.html?id=\(g.id)" : "/play/\(g.id)/"
         if let u = URL(string: "\(serverBaseURL)\(path)") {

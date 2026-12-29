@@ -302,17 +302,18 @@
     st.textContent =
       'html.omni-immersive-fs,html.omni-immersive-fs body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#000}' +
       '#omni-ios-ui{position:fixed;inset:0;pointer-events:none;z-index:2147483640;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,sans-serif}' +
-      '#omni-ios-bar{position:fixed;z-index:5;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;display:flex;gap:3px;align-items:center;padding:3px 5px;background:rgba(9,13,22,.62);border:1px solid rgba(148,163,184,.24);border-radius:16px;pointer-events:auto;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 20px rgba(0,0,0,.38);opacity:.56;transition:opacity .2s ease;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
-      '#omni-ios-bar:hover,#omni-ios-bar:active,#omni-ios-bar.active-drag{opacity:.96}' +
-      '#omni-ios-bar.collapsed{opacity:.38;touch-action:none;cursor:grab;padding:3px 6px}' +
-      '#omni-ios-bar.collapsed:active{cursor:grabbing;opacity:.92}' +
+      '@keyframes omniPopIn{from{opacity:0;transform:scale(.94) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}' +
+      '#omni-ios-bar{position:fixed;z-index:5;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;display:flex;gap:3px;align-items:center;padding:3px 5px;background:rgba(7,10,18,.58);border:1px solid rgba(255,255,255,.16);border-radius:99px;pointer-events:auto;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.42);opacity:.58;transition:opacity .2s ease;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+      '#omni-ios-bar:hover,#omni-ios-bar:active,#omni-ios-bar.active-drag{opacity:.98}' +
+      '#omni-ios-bar.collapsed{opacity:.42;touch-action:none;cursor:grab;padding:3px 7px}' +
+      '#omni-ios-bar.collapsed:active{cursor:grabbing;opacity:.94}' +
       '#omni-ios-bar::-webkit-scrollbar{display:none}' +
-      '#omni-ios-bar button{border:0;border-radius:12px;padding:4px 8px;font-size:11.5px;font-weight:600;color:#e2e8f0;background:rgba(30,41,59,.88);cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:transform .08s ease}' +
-      '#omni-ios-bar button:active{transform:scale(.93)}' +
-      '#omni-ios-bar button.on{background:#2563eb;color:#fff;box-shadow:0 0 10px rgba(59,130,246,.45)}' +
-      '#omni-ios-bar button.cheat{background:#9a3412;color:#fff}' +
-      '#omni-ios-bar button.home{background:#991b1b;color:#fff}' +
-      '#omni-ios-toast{position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 44px));left:50%;transform:translateX(-50%);max-width:min(90%,440px);padding:8px 14px;border-radius:14px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.5);color:#f1f5f9;font-size:12.5px;line-height:1.4;text-align:center;z-index:2147483645;pointer-events:auto;display:none;box-shadow:0 6px 24px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}' +
+      '#omni-ios-bar button{border:0;border-radius:99px;padding:4px 9px;font-size:11.5px;font-weight:600;color:#f1f5f9;background:rgba(30,41,59,.76);cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:transform .08s ease,background .12s ease}' +
+      '#omni-ios-bar button:active{transform:scale(.92)}' +
+      '#omni-ios-bar button.on{background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 0 12px rgba(59,130,246,.48)}' +
+      '#omni-ios-bar button.cheat{background:linear-gradient(135deg,#9a3412,#ea580c);color:#fff}' +
+      '#omni-ios-bar button.home{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff}' +
+      '#omni-ios-toast{position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 44px));left:50%;transform:translateX(-50%);max-width:min(90%,420px);padding:8px 16px;border-radius:99px;background:rgba(7,10,18,.92);border:1px solid rgba(255,255,255,.16);color:#f8fafc;font-size:12px;font-weight:600;line-height:1.35;text-align:center;z-index:2147483645;pointer-events:auto;display:none;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:omniPopIn .18s ease}' +
       '#omni-ios-pad{position:fixed;inset:0;pointer-events:none;transition:opacity .35s ease}' +
       '#omni-ios-pad.omni-faded{opacity:.24}' +
       '#omni-custom-layer{position:fixed;inset:0;pointer-events:none;z-index:2}' +
@@ -324,19 +325,29 @@
       '.omni-joy-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(191,219,254,.9),rgba(37,99,235,.88));border:1.5px solid rgba(255,255,255,.6);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(37,99,235,.48)}' +
       '.omni-right-ctrl{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:58px 58px;gap:9px;pointer-events:auto;touch-action:none;opacity:.84;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-right-ctrl.vn-mode .omni-act-btn[data-k^="ShiftLeft|"],.omni-right-ctrl.vn-mode .omni-act-btn[data-k^="Space|"]{display:none!important}' +
-      '#omni-more-menu{position:fixed;z-index:2147483643;top:52px;left:12px;display:none;flex-wrap:wrap;gap:6px;max-width:min(360px,calc(100% - 24px));padding:8px;border-radius:16px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.45);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 30px rgba(0,0,0,.55);pointer-events:auto}' +
-      '#omni-more-menu.open{display:flex}' +
-      '#omni-more-menu button{border:0;border-radius:11px;padding:7px 11px;font-size:12px;font-weight:600;color:#f1f5f9;background:rgba(30,41,59,.92);cursor:pointer;white-space:nowrap}' +
-      '#omni-more-menu button.on{background:#2563eb;color:#fff}' +
+      '#omni-more-menu{position:fixed;z-index:2147483643;top:52px;left:12px;display:none;grid-template-columns:repeat(2,minmax(118px,1fr));gap:6px;max-width:min(300px,calc(100% - 20px));padding:9px;border-radius:18px;background:rgba(7,10,18,.90);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 16px 38px rgba(0,0,0,.62);pointer-events:auto}' +
+      '#omni-more-menu.open{display:grid;animation:omniPopIn .16s ease}' +
+      '#omni-more-menu button{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:9px 10px;font-size:12px;font-weight:600;color:#f1f5f9;background:rgba(30,41,59,.78);cursor:pointer;white-space:nowrap;text-align:left;transition:transform .08s ease,background .12s ease}' +
+      '#omni-more-menu button:active{transform:scale(.95)}' +
+      '#omni-more-menu button.on{background:linear-gradient(135deg,#2563eb,#4f46e5);border-color:rgba(147,197,253,.45);color:#fff}' +
       '.omni-act-btn{width:58px;height:58px;border-radius:50%;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.26);color:#f8fafc;font-size:11px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.2),0 5px 14px rgba(0,0,0,.38);transform:scale(var(--btn-sc,1));transition:transform .08s ease,filter .08s ease;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .92));filter:brightness(1.3);border-color:rgba(255,255,255,.78);box-shadow:0 0 16px rgba(255,255,255,.4)}' +
       '#omni-ios-mouse{position:fixed;inset:0;display:none;pointer-events:auto;touch-action:none;z-index:4}' +
-      '#omni-ios-cursor{position:fixed;width:22px;height:22px;pointer-events:none;z-index:2147483642;left:50%;top:50%}' +
-      '#omni-ios-mdock{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:5px 8px;background:rgba(15,23,42,.9);border:1px solid rgba(108,140,255,.6);border-radius:16px;pointer-events:auto}' +
-      '#omni-ios-mdock button{border:0;border-radius:11px;padding:6px 10px;font-size:12px;font-weight:600;color:#fff;background:#1e293b}' +
-      '.omni-panel{position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:max(10px,env(safe-area-inset-left));width:min(350px,calc(100% - 20px));max-height:calc(100% - 76px);display:none;flex-direction:column;overflow:hidden;padding:0;border-radius:18px;background:rgba(9,13,22,.94);border:1px solid rgba(96,165,250,.45);color:#f1f5f9;font-size:12.5px;z-index:2147483644;pointer-events:auto;touch-action:pan-y;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 36px rgba(0,0,0,.6)}' +
-      '.omni-panel.open{display:flex}' +
-      '.omni-panel h4{margin:0;padding:9px 12px;border-bottom:1px solid rgba(148,163,184,.25);font-size:13px;color:#93c5fd;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:grab;touch-action:none;flex:0 0 auto;user-select:none;-webkit-user-select:none;background:rgba(30,41,59,.78)}' +
+      '#omni-ios-cursor{position:fixed;width:24px;height:24px;pointer-events:none;z-index:2147483642;left:50%;top:50%;filter:drop-shadow(0 2px 4px rgba(0,0,0,.65));transition:transform .08s ease}' +
+      '#omni-cursor-ring{position:fixed;width:28px;height:28px;border-radius:50%;pointer-events:none;z-index:2147483641;left:50%;top:50%;transform:translate(-50%,-50%) scale(.4);border:2px solid #34d399;background:rgba(16,185,129,.18);opacity:0;transition:opacity .12s ease,transform .18s ease}' +
+      '#omni-cursor-ring.dragging{opacity:1;transform:translate(-50%,-50%) scale(1.05);border-color:#34d399;background:rgba(16,185,129,.22);box-shadow:0 0 14px rgba(52,211,153,.55)}' +
+      '#omni-cursor-ring.tap-l{opacity:1;transform:translate(-50%,-50%) scale(1.35);border-color:#60a5fa;background:rgba(59,130,246,.22)}' +
+      '#omni-cursor-ring.tap-r{opacity:1;transform:translate(-50%,-50%) scale(1.35);border-color:#c084fc;background:rgba(139,92,246,.22)}' +
+      '#omni-ios-mdock{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px 6px;background:rgba(9,13,22,.76);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);border-radius:99px;box-shadow:0 8px 26px rgba(0,0,0,.5);pointer-events:auto}' +
+      '#omni-ios-mdock button{border:0;border-radius:99px;min-width:36px;height:32px;padding:0 11px;font-size:12px;font-weight:700;color:#f1f5f9;background:rgba(30,41,59,.78);display:inline-flex;align-items:center;justify-content:center;gap:3px;transition:transform .08s ease,background .12s ease}' +
+      '#omni-ios-mdock button:active{transform:scale(.92)}' +
+      '#omni-ios-mdock button.ml{background:rgba(37,99,235,.72)}' +
+      '#omni-ios-mdock button.mr{background:rgba(124,58,237,.72)}' +
+      '#omni-ios-mdock button.mdrag.on{background:#059669;color:#fff;box-shadow:0 0 12px rgba(16,185,129,.55)}' +
+      '#omni-ios-mdock button.mclose{background:rgba(239,68,68,.26);color:#fca5a5;min-width:30px;padding:0 8px}' +
+      '.omni-panel{position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:max(10px,env(safe-area-inset-left));width:min(350px,calc(100% - 20px));max-height:calc(100% - 76px);display:none;flex-direction:column;overflow:hidden;padding:0;border-radius:20px;background:rgba(7,10,18,.92);border:1px solid rgba(255,255,255,.16);color:#f1f5f9;font-size:12.5px;z-index:2147483644;pointer-events:auto;touch-action:pan-y;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 18px 42px rgba(0,0,0,.66)}' +
+      '.omni-panel.open{display:flex;animation:omniPopIn .16s ease}' +
+      '.omni-panel h4{margin:0;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.1);font-size:13px;color:#bfdbfe;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:grab;touch-action:none;flex:0 0 auto;user-select:none;-webkit-user-select:none;background:linear-gradient(135deg,rgba(30,58,138,.45),rgba(88,28,135,.32))}' +
       '.omni-panel h4:active{cursor:grabbing}' +
       '.omni-panel .op-title{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.omni-panel .op-grip{color:#64748b;font-size:14px;line-height:1;letter-spacing:-1px}' +
@@ -347,7 +358,8 @@
       '.omni-panel .op-close{border:0;background:#334155;color:#fff;border-radius:8px;padding:3px 7px;font-size:12px;font-weight:700;cursor:pointer}' +
       '.omni-panel .op-row{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}' +
       '.omni-panel input[type=text]{flex:1;min-width:130px;border:1px solid #475569;border-radius:10px;padding:7px 10px;background:#0f172a;color:#fff;font-size:14px;user-select:text;-webkit-user-select:text}' +
-      '.omni-panel input[type=range]{flex:1;accent-color:#3b82f6;touch-action:pan-x}' +
+      '.omni-panel input[type=range]{flex:1;accent-color:#3b82f6;touch-action:pan-x;height:6px;border-radius:99px}' +
+      '.omni-panel input[type=range]::-webkit-slider-thumb{box-shadow:0 0 8px rgba(59,130,246,.65)}' +
       '.omni-panel .op-btn{border:0;border-radius:10px;padding:7px 10px;background:#1e293b;color:#fff;font-size:12px;font-weight:600;cursor:pointer}' +
       '.omni-panel .op-btn.on,.omni-panel .op-btn.pri{background:#2563eb}' +
       '.omni-panel .op-btn.ok{background:#059669}' +
@@ -371,13 +383,15 @@
     root.id = 'omni-ios-ui';
     root.innerHTML =
       '<div id="omni-ios-mouse">' +
+        '<div id="omni-cursor-ring"></div>' +
         '<svg id="omni-ios-cursor" viewBox="0 0 24 24"><path d="M2 2 L2 20 L7.5 14.5 L12 22 L15 20.5 L10.5 13 L18 13 Z" fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/></svg>' +
         '<div id="omni-ios-mdock">' +
-          '<button id="om-l" style="background:#2563eb">🖱 Trái</button>' +
-          '<button id="om-drag">✋ Kéo</button>' +
-          '<button id="om-r" style="background:#7c3aed">🖱 Phải</button>' +
+          '<button id="om-l" class="ml">L</button>' +
+          '<button id="om-drag" class="mdrag">✊ Kéo</button>' +
+          '<button id="om-r" class="mr">R</button>' +
           '<button id="om-wu">▲</button>' +
           '<button id="om-wd">▼</button>' +
+          '<button id="om-x" class="mclose" title="Đóng chuột ảo">✕</button>' +
         '</div>' +
       '</div>' +
       '<div id="omni-ios-pad">' +
@@ -457,7 +471,8 @@
           '<button class="op-btn" id="oc-zoom" style="flex:1">🔍 Khung: Fit</button>' +
         '</div>' +
         '<div class="op-row">' +
-          '<button class="op-btn ok" id="oc-autofade" style="width:100%">🌫 Tự mờ nút sau 3s: BẬT</button>' +
+          '<button class="op-btn ok" id="oc-autofade" style="flex:1">🌫 Tự mờ nút 3s: BẬT</button>' +
+          '<button class="op-btn" id="oc-fps" style="flex:1">📊 FPS: Làm mờ</button>' +
         '</div>' +
         '<div class="op-row">' +
           '<button class="op-btn pri" id="oc-edit" style="flex:1">✋ Kéo thả vị trí nút</button>' +
@@ -517,6 +532,7 @@
     var customLayer = root.querySelector('#omni-custom-layer');
     var mouseLayer = root.querySelector('#omni-ios-mouse');
     var cursorEl = root.querySelector('#omni-ios-cursor');
+    var cursorRing = root.querySelector('#omni-cursor-ring');
     var toastEl = root.querySelector('#omni-ios-toast');
     var kbdPanel = root.querySelector('#omni-kbd-panel');
     var cfgPanel = root.querySelector('#omni-cfg-panel');
@@ -893,6 +909,24 @@
     var initSt = window.__omniStageSize();
     var curX = initSt.w * 0.5, curY = initSt.h * 0.5;
     var mLastX = 0, mLastY = 0, mDownTime = 0, mTotalMove = 0, mMaxFingers = 0, mDragLocked = false, mLastMoveSent = 0;
+    var mLastTapAt = 0, mTapDragActive = false, mRingTimer = null;
+
+    function pulseCursorRing(kind) {
+      if (!cursorRing) return;
+      if (mRingTimer) { clearTimeout(mRingTimer); mRingTimer = null; }
+      cursorRing.classList.remove('tap-l', 'tap-r');
+      void cursorRing.offsetWidth;
+      cursorRing.classList.add(kind === 2 ? 'tap-r' : 'tap-l');
+      mRingTimer = setTimeout(function () {
+        cursorRing.classList.remove('tap-l', 'tap-r');
+      }, 200);
+    }
+
+    function syncCursorDragVisual() {
+      var draggingNow = mDragLocked || mTapDragActive;
+      if (cursorRing) cursorRing.classList.toggle('dragging', draggingNow);
+      if (cursorEl) cursorEl.style.transform = draggingNow ? 'scale(.92)' : '';
+    }
 
     function updateCursorPos() {
       var s = window.__omniStageSize();
@@ -900,6 +934,10 @@
       curY = Math.max(0, Math.min(s.h - 2, curY));
       cursorEl.style.left = curX + 'px';
       cursorEl.style.top = curY + 'px';
+      if (cursorRing) {
+        cursorRing.style.left = curX + 'px';
+        cursorRing.style.top = curY + 'px';
+      }
     }
 
     function applyStageLayout() {
@@ -1272,7 +1310,7 @@
     function emitMouse(action, btn, wheel) {
       var now = performance.now();
       if ((action === 'mousemove' || action === 'mousedrag') && now - mLastMoveSent < 16) return;
-      mLastMoveSent = now;
+      if (action === 'mousemove' || action === 'mousedrag') mLastMoveSent = now;
       var s = window.__omniStageSize();
       sendMouse(action, curX / Math.max(1, s.w), curY / Math.max(1, s.h), btn || 0, wheel || 0);
     }
@@ -1282,8 +1320,16 @@
       e.preventDefault(); e.stopPropagation();
       mMaxFingers = Math.max(mMaxFingers, e.touches.length);
       if (e.touches.length === 1) {
+        var nowMs = Date.now();
         mLastX = e.touches[0].clientX; mLastY = e.touches[0].clientY;
-        mDownTime = Date.now(); mTotalMove = 0; mMaxFingers = 1;
+        mDownTime = nowMs; mTotalMove = 0; mMaxFingers = 1;
+        // MacBook Trackpad-style double-tap & hold to drag smoothly with 1 finger!
+        if (!mDragLocked && (nowMs - mLastTapAt < 260)) {
+          mTapDragActive = true;
+          syncCursorDragVisual();
+          triggerHaptic('light');
+          emitMouse('mousedown', 0);
+        }
       }
     }, { passive: false });
 
@@ -1297,40 +1343,68 @@
       var d = window.__omniToStageDelta(rawDx, rawDy);
       if (e.touches.length >= 2) {
         mTotalMove += Math.abs(d.dy);
-        emitMouse('wheel', 0, -d.dy * 2);
+        emitMouse('wheel', 0, -d.dy * 2.2);
       } else if (e.touches.length === 1) {
         var dist = Math.hypot(d.dx, d.dy);
         mTotalMove += dist;
-        var accel = 1.15 + Math.min(1.4, dist * 0.05);
+        // Smooth precision curve: 0.85x slow for tiny buttons, up to 2.2x on fast swipes
+        var accel = dist < 3 ? 0.85 : Math.min(2.2, 0.9 + dist * 0.045);
         curX += d.dx * accel; curY += d.dy * accel;
         updateCursorPos();
-        emitMouse(mDragLocked ? 'mousedrag' : 'mousemove', 0);
+        emitMouse((mDragLocked || mTapDragActive) ? 'mousedrag' : 'mousemove', 0);
       }
     }, { passive: false });
 
-    mouseLayer.addEventListener('touchend', function (e) {
+    function finishMouseTouch(e) {
       if (e.target.closest && e.target.closest('#omni-ios-mdock')) return;
       e.preventDefault(); e.stopPropagation();
-      if (e.touches.length === 0 && Date.now() - mDownTime < 260 && mTotalMove < 12) {
-        var btn = mMaxFingers >= 2 ? 2 : 0;
-        emitMouse('mousedown', btn);
-        emitMouse('mouseup', btn);
+      if (e.touches.length === 0) {
+        if (mTapDragActive) {
+          mTapDragActive = false;
+          syncCursorDragVisual();
+          emitMouse('mouseup', 0);
+          mLastTapAt = 0;
+          return;
+        }
+        if (Date.now() - mDownTime < 250 && mTotalMove < 12) {
+          var btn = mMaxFingers >= 2 ? 2 : 0;
+          mLastTapAt = (btn === 0) ? Date.now() : 0;
+          pulseCursorRing(btn);
+          triggerHaptic(btn === 2 ? 'med' : 'light');
+          emitMouse('mousedown', btn);
+          emitMouse('mouseup', btn);
+        }
       }
-    }, { passive: false });
+    }
+    mouseLayer.addEventListener('touchend', finishMouseTouch, { passive: false });
+    mouseLayer.addEventListener('touchcancel', finishMouseTouch, { passive: false });
 
-    var btnL = root.querySelector('#om-l'), btnR = root.querySelector('#om-r'), btnDrag = root.querySelector('#om-drag');
-    btnL.ontouchstart = function (e) { e.preventDefault(); e.stopPropagation(); emitMouse('mousedown', 0); };
+    var btnL = root.querySelector('#om-l'), btnR = root.querySelector('#om-r'), btnDrag = root.querySelector('#om-drag'), btnCloseM = root.querySelector('#om-x');
+    function setMouseDragLock(on) {
+      mDragLocked = !!on;
+      btnDrag.classList.toggle('on', mDragLocked);
+      btnDrag.textContent = mDragLocked ? '✊ Đang kéo' : '✊ Kéo';
+      syncCursorDragVisual();
+      emitMouse(mDragLocked ? 'mousedown' : 'mouseup', 0);
+    }
+    btnL.ontouchstart = function (e) { e.preventDefault(); e.stopPropagation(); pulseCursorRing(0); triggerHaptic('light'); emitMouse('mousedown', 0); };
     btnL.ontouchend = function (e) { e.preventDefault(); e.stopPropagation(); emitMouse('mouseup', 0); };
-    btnR.ontouchstart = function (e) { e.preventDefault(); e.stopPropagation(); emitMouse('mousedown', 2); };
+    btnR.ontouchstart = function (e) { e.preventDefault(); e.stopPropagation(); pulseCursorRing(2); triggerHaptic('med'); emitMouse('mousedown', 2); };
     btnR.ontouchend = function (e) { e.preventDefault(); e.stopPropagation(); emitMouse('mouseup', 2); };
     btnDrag.onclick = function () {
-      mDragLocked = !mDragLocked;
-      btnDrag.style.background = mDragLocked ? '#059669' : '#1e293b';
-      btnDrag.textContent = mDragLocked ? '✋ Đang Kéo' : '✋ Kéo';
-      emitMouse(mDragLocked ? 'mousedown' : 'mouseup', 0);
+      triggerHaptic('med');
+      setMouseDragLock(!mDragLocked);
     };
-    root.querySelector('#om-wu').onclick = function () { emitMouse('wheel', 0, -120); };
-    root.querySelector('#om-wd').onclick = function () { emitMouse('wheel', 0, 120); };
+    root.querySelector('#om-wu').onclick = function () { emitMouse('wheel', 0, -140); };
+    root.querySelector('#om-wd').onclick = function () { emitMouse('wheel', 0, 140); };
+    if (btnCloseM) {
+      btnCloseM.onclick = function () {
+        if (mDragLocked || mTapDragActive) { mTapDragActive = false; setMouseDragLock(false); }
+        mouseVisible = false;
+        mouseLayer.style.display = 'none';
+        mouseBtn.classList.remove('on');
+      };
+    }
 
     // Top bar actions
     var colBtn = root.querySelector('#ob-col');
@@ -1351,10 +1425,35 @@
     var ocZoomBtn = root.querySelector('#oc-zoom');
     var ocHapticBtn = root.querySelector('#oc-haptic');
     var ocAutoFadeBtn = root.querySelector('#oc-autofade');
+    var ocFpsBtn = root.querySelector('#oc-fps');
     var ocPreRpg = root.querySelector('#oc-pre-rpg');
     var ocPreVn = root.querySelector('#oc-pre-vn');
     var autoFadeEnabled = localStorage.getItem('omni_ios_autofade') !== '0';
     var idleFadeTimer = null;
+
+    function syncFpsHudUi() {
+      if (!ocFpsBtn) return;
+      if (!cfg.isRemoteStream) { ocFpsBtn.style.display = 'none'; return; }
+      var m = (typeof window.__omniGetHudMode === 'function') ? window.__omniGetHudMode() : (localStorage.getItem('omni_ios_hud_mode') || 'dim');
+      if (m === 'off') {
+        ocFpsBtn.textContent = '📊 FPS: Tắt';
+        ocFpsBtn.className = 'op-btn';
+      } else if (m === 'on') {
+        ocFpsBtn.textContent = '📊 FPS: Hiện rõ';
+        ocFpsBtn.className = 'op-btn pri';
+      } else {
+        ocFpsBtn.textContent = '📊 FPS: Làm mờ';
+        ocFpsBtn.className = 'op-btn warn';
+      }
+    }
+    if (ocFpsBtn) {
+      ocFpsBtn.onclick = function () {
+        var next = (typeof window.__omniCycleHudMode === 'function') ? window.__omniCycleHudMode() : 'dim';
+        syncFpsHudUi();
+        showToast(next === 'off' ? '📊 Đã tắt khung hiển thị FPS.' : (next === 'on' ? '📊 Đã hiện rõ khung FPS.' : '📊 Đã làm mờ khung FPS (36%).'), 1600);
+      };
+    }
+    syncFpsHudUi();
 
     function isUiOverlayOpen() {
       return !!(editMode || cfgPanel.classList.contains('open') || kbdPanel.classList.contains('open') || moreMenu.classList.contains('open'));
@@ -1796,6 +1895,7 @@
       syncZoomUi();
       syncHapticUi();
       syncAutoFadeUi();
+      syncFpsHudUi();
       syncPresetUi();
     }
 
@@ -2224,6 +2324,10 @@
 
     mouseBtn.onclick = function () {
       mouseVisible = !mouseVisible;
+      if (!mouseVisible && (mDragLocked || mTapDragActive)) {
+        mTapDragActive = false;
+        setMouseDragLock(false);
+      }
       mouseLayer.style.display = mouseVisible ? 'block' : 'none';
       mouseBtn.classList.toggle('on', mouseVisible);
       updateCursorPos();

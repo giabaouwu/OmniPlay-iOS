@@ -35,6 +35,7 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         let breadcrumbs: [Breadcrumb]?
         let stats: Stats?
         let entries: [BrowseEntry]
+        let error: String?
     }
 
     private struct ScanResp: Decodable {
@@ -51,6 +52,22 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         let tool: String?
         let added: Int?
         let games: [String]?
+    }
+
+    private struct FsSizeResp: Decodable {
+        let ok: Bool
+        let error: String?
+        let size: Int64?
+        let fileCount: Int?
+        let dirCount: Int?
+    }
+
+    private struct FsOpResp: Decodable {
+        let ok: Bool
+        let error: String?
+        let newName: String?
+        let libraryUpdated: Bool?
+        let removedGames: Int?
     }
 
     private let serverBaseURL: String
@@ -81,9 +98,12 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
     private let violetCol = UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1.0)
     private let subCol = UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 1.0)
 
+    private let hapticLight = UIImpactFeedbackGenerator(style: .light)
+
     init(serverBaseURL: String, initialPath: String = "", onLibraryChanged: (() -> Void)? = nil) {
         self.serverBaseURL = serverBaseURL
-        self.currentPath = initialPath
+        let saved = UserDefaults.standard.string(forKey: "omni_last_browse_path") ?? ""
+        self.currentPath = initialPath.isEmpty ? saved : initialPath
         self.onLibraryChanged = onLibraryChanged
         super.init(nibName: nil, bundle: nil)
     }
@@ -311,7 +331,13 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
                     self.statsLabel.text = "Không kết nối được Laptop: \(err?.localizedDescription ?? "Lỗi đọc")"
                     return
                 }
+                if let e = parsed.error, !e.isEmpty, !path.isEmpty {
+                    UserDefaults.standard.set("", forKey: "omni_last_browse_path")
+                    self.loadDirectory("")
+                    return
+                }
                 self.currentPath = parsed.path
+                UserDefaults.standard.set(parsed.path, forKey: "omni_last_browse_path")
                 self.parentPath = parsed.parent ?? ""
                 self.breadcrumbs = parsed.breadcrumbs ?? [Breadcrumb(name: "Ổ đĩa", path: "")]
                 self.allEntries = parsed.entries
@@ -357,6 +383,7 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
     }
 
     @objc private func scanCurrentDir() {
+        hapticLight.impactOccurred()
         guard !currentPath.isEmpty else {
             showAlert(title: "Chọn thư mục trước", message: "Hãy mở vào một ổ đĩa hoặc thư mục chứa game trên Laptop.")
             return
@@ -391,6 +418,7 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
     }
 
     private func promptExtractOptions(for entry: BrowseEntry) {
+        hapticLight.impactOccurred()
         let sheet = UIAlertController(
             title: entry.name,
             message: "Giải nén trên Laptop (luôn giữ lại tệp nén gốc và tạo thư mục mới cạnh bên!)",
@@ -404,6 +432,12 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         })
         sheet.addAction(UIAlertAction(title: "🔐 Giải nén có mật khẩu…", style: .default) { _ in
             self.promptPasswordAndExtract(entry: entry)
+        })
+        sheet.addAction(UIAlertAction(title: "✏️ Đổi tên tệp nén", style: .default) { _ in
+            self.promptRenameEntry(entry)
+        })
+        sheet.addAction(UIAlertAction(title: "🗑 Xóa tệp nén", style: .destructive) { _ in
+            self.confirmDeleteEntry(entry)
         })
         sheet.addAction(UIAlertAction(title: "Hủy", style: .cancel))
         if let pop = sheet.popoverPresentationController {
@@ -567,6 +601,169 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         return cell
     }
 
+    private func fetchFolderSize(_ entry: BrowseEntry) {
+        let encoded = entry.path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard let url = URL(string: "\(serverBaseURL)/api/fs/size?path=\(encoded)") else { return }
+        setLoading(true, text: "Đang tính dung lượng\n\(entry.name)…")
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 120.0
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.setLoading(false)
+                guard let data = data, let parsed = try? JSONDecoder().decode(FsSizeResp.self, from: data) else {
+                    self.showAlert(title: "Lỗi tính dung lượng", message: err?.localizedDescription ?? "Không kết nối được Laptop.")
+                    return
+                }
+                if !parsed.ok {
+                    self.showAlert(title: "Không tính được", message: parsed.error ?? "Lỗi không rõ.")
+                    return
+                }
+                let szTxt = self.formatBytes(parsed.size ?? 0)
+                let fc = parsed.fileCount ?? 0
+                let dc = parsed.dirCount ?? 0
+                self.showAlert(
+                    title: "📊 \(entry.name)",
+                    message: "Tổng dung lượng: \(szTxt.isEmpty ? "0 B" : szTxt)\n• \(fc) tệp\n• \(dc) thư mục con"
+                )
+            }
+        }.resume()
+    }
+
+    private func promptRenameEntry(_ entry: BrowseEntry) {
+        let ac = UIAlertController(title: "Đổi tên", message: "Nhập tên mới cho \(entry.name):", preferredStyle: .alert)
+        ac.addTextField { tf in
+            tf.text = entry.name
+            tf.clearButtonMode = .whileEditing
+        }
+        ac.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Lưu", style: .default) { _ in
+            let next = (ac.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !next.isEmpty, next != entry.name else { return }
+            self.runRenameEntry(entry, newName: next)
+        })
+        present(ac, animated: true)
+    }
+
+    private func runRenameEntry(_ entry: BrowseEntry, newName: String) {
+        guard let url = URL(string: "\(serverBaseURL)/api/fs/rename") else { return }
+        setLoading(true, text: "Đang đổi tên…")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 30.0
+        let payload: [String: Any] = ["path": entry.path, "newName": newName]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.setLoading(false)
+                guard let data = data, let parsed = try? JSONDecoder().decode(FsOpResp.self, from: data) else {
+                    self.showAlert(title: "Lỗi đổi tên", message: err?.localizedDescription ?? "Không kết nối được Laptop.")
+                    return
+                }
+                if !parsed.ok {
+                    self.showAlert(title: "Không đổi tên được", message: parsed.error ?? "Lỗi không rõ.")
+                    return
+                }
+                self.loadDirectory(self.currentPath)
+                if parsed.libraryUpdated == true { self.onLibraryChanged?() }
+            }
+        }.resume()
+    }
+
+    private func confirmDeleteEntry(_ entry: BrowseEntry) {
+        let kindLbl = (entry.isDir == true) ? "thư mục" : "tệp"
+        let ac = UIAlertController(
+            title: "Xóa vĩnh viễn \(kindLbl)?",
+            message: "Bạn có chắc muốn xóa \"\(entry.name)\" trên ổ cứng Laptop? Hành động này không thể hoàn tác.",
+            preferredStyle: .alert
+        )
+        ac.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Xóa vĩnh viễn", style: .destructive) { _ in
+            self.runDeleteEntry(entry)
+        })
+        present(ac, animated: true)
+    }
+
+    private func runDeleteEntry(_ entry: BrowseEntry) {
+        guard let url = URL(string: "\(serverBaseURL)/api/fs/delete") else { return }
+        setLoading(true, text: "Đang xóa \(entry.name)…")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 120.0
+        let payload: [String: Any] = ["path": entry.path]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.setLoading(false)
+                guard let data = data, let parsed = try? JSONDecoder().decode(FsOpResp.self, from: data) else {
+                    self.showAlert(title: "Lỗi xóa", message: err?.localizedDescription ?? "Không kết nối được Laptop.")
+                    return
+                }
+                if !parsed.ok {
+                    self.showAlert(title: "Không xóa được", message: parsed.error ?? "Lỗi không rõ.")
+                    return
+                }
+                self.loadDirectory(self.currentPath)
+                if (parsed.removedGames ?? 0) > 0 { self.onLibraryChanged?() }
+            }
+        }.resume()
+    }
+
+    private func promptFileActions(for entry: BrowseEntry) {
+        hapticLight.impactOccurred()
+        let sheet = UIAlertController(title: entry.name, message: "Tác vụ tệp trên Laptop Windows", preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "✏️ Đổi tên", style: .default) { _ in
+            self.promptRenameEntry(entry)
+        })
+        sheet.addAction(UIAlertAction(title: "🗑 Xóa vĩnh viễn", style: .destructive) { _ in
+            self.confirmDeleteEntry(entry)
+        })
+        sheet.addAction(UIAlertAction(title: "Hủy", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
+    }
+
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let entry = filteredEntries[indexPath.row]
+        if (entry.kind ?? "") == "drive" { return nil }
+        var actions: [UIContextualAction] = []
+        let delAct = UIContextualAction(style: .destructive, title: "Xóa") { [weak self] _, _, done in
+            done(true)
+            self?.confirmDeleteEntry(entry)
+        }
+        delAct.image = UIImage(systemName: "trash")
+        actions.append(delAct)
+
+        let renAct = UIContextualAction(style: .normal, title: "Đổi tên") { [weak self] _, _, done in
+            done(true)
+            self?.promptRenameEntry(entry)
+        }
+        renAct.backgroundColor = accentCol
+        renAct.image = UIImage(systemName: "pencil")
+        actions.append(renAct)
+
+        if entry.isDir == true {
+            let szAct = UIContextualAction(style: .normal, title: "Dung lượng") { [weak self] _, _, done in
+                done(true)
+                self?.fetchFolderSize(entry)
+            }
+            szAct.backgroundColor = violetCol
+            szAct.image = UIImage(systemName: "chart.pie")
+            actions.append(szAct)
+        }
+        let cfg = UISwipeActionsConfiguration(actions: actions)
+        cfg.performsFirstActionWithFullSwipe = false
+        return cfg
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         let entry = filteredEntries[indexPath.row]
@@ -574,6 +771,8 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
             loadDirectory(entry.path)
         } else if entry.canExtract == true {
             promptExtractOptions(for: entry)
+        } else {
+            promptFileActions(for: entry)
         }
     }
 }
