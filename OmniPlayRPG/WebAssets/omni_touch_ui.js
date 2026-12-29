@@ -398,10 +398,10 @@
         '<div id="omni-custom-layer"></div>' +
         '<div class="omni-left-ctrl" id="omni-left-host"></div>' +
         '<div class="omni-right-ctrl">' +
-          '<div class="omni-act-btn" data-k="ShiftLeft|Shift|16" style="background:linear-gradient(180deg,rgba(139,92,246,.52),rgba(88,28,135,.64))">Shift</div>' +
-          '<div class="omni-act-btn" data-k="Space| |32" style="background:linear-gradient(180deg,rgba(16,185,129,.52),rgba(6,95,70,.64))">Space</div>' +
-          '<div class="omni-act-btn" data-k="Escape|Escape|27" style="background:linear-gradient(180deg,rgba(239,68,68,.55),rgba(153,27,27,.66))">X / Esc</div>' +
-          '<div class="omni-act-btn" data-k="Enter|Enter|13" style="background:linear-gradient(180deg,rgba(59,130,246,.58),rgba(29,78,216,.70))">Z / OK</div>' +
+          '<div class="omni-act-btn" data-k="ShiftLeft|Shift|16" data-rpg="ShiftLeft|Shift|16|Shift" data-unity="ShiftLeft|Shift|16|Shift" style="background:linear-gradient(180deg,rgba(139,92,246,.52),rgba(88,28,135,.64))">Shift</div>' +
+          '<div class="omni-act-btn" data-k="Space| |32" data-rpg="Space| |32|Space" data-unity="Space| |32|Space" style="background:linear-gradient(180deg,rgba(16,185,129,.52),rgba(6,95,70,.64))">Space</div>' +
+          '<div class="omni-act-btn" data-k="Escape|Escape|27" data-rpg="Escape|Escape|27|X / Esc" data-unity="Escape|Escape|27|Esc" style="background:linear-gradient(180deg,rgba(239,68,68,.55),rgba(153,27,27,.66))">X / Esc</div>' +
+          '<div class="omni-act-btn" data-k="Enter|Enter|13" data-rpg="Enter|Enter|13|Z / OK" data-unity="KeyE|e|69|E / OK" style="background:linear-gradient(180deg,rgba(59,130,246,.58),rgba(29,78,216,.70))">Z / OK</div>' +
         '</div>' +
       '</div>' +
       '<div id="omni-ios-toast"></div>' +
@@ -436,8 +436,14 @@
           '<div id="oc-audio-stat" style="font-size:11px;color:#93c5fd;margin-bottom:6px"></div>' +
           '<div class="op-row">' +
             '<span class="op-lbl">🔊 Âm lượng</span>' +
-            '<input id="oc-vol" type="range" min="0" max="100" step="1" value="100">' +
-            '<span id="oc-vol-val" style="min-width:34px;text-align:right">100%</span>' +
+            '<input id="oc-vol" type="range" min="0" max="200" step="5" value="100">' +
+            '<span id="oc-vol-val" style="min-width:46px;text-align:right">100%</span>' +
+          '</div>' +
+          '<div class="op-row" id="oc-eq-row" style="gap:4px">' +
+            '<button class="op-btn pri" data-eq="flat" style="flex:1;padding:6px 4px;font-size:11px">⚖️ Cân bằng</button>' +
+            '<button class="op-btn" data-eq="voice" style="flex:1;padding:6px 4px;font-size:11px">🗣 Rõ thoại</button>' +
+            '<button class="op-btn" data-eq="warm" style="flex:1;padding:6px 4px;font-size:11px">🎵 Nhạc ấm</button>' +
+            '<button class="op-btn" data-eq="crisp" style="flex:1;padding:6px 4px;font-size:11px">✨ Sắc nét</button>' +
           '</div>' +
           '<div class="op-row">' +
             '<button class="op-btn ok" id="oc-laptop-mute" style="width:100%">🔇 Đang tắt tiếng Laptop (chỉ iPhone nghe)</button>' +
@@ -462,9 +468,10 @@
           '<input id="oc-btn-sz-rng" type="range" min="50" max="260" step="5" value="100">' +
           '<span id="oc-btn-sz-val" style="min-width:42px;text-align:right">100%</span>' +
         '</div>' +
-        '<div class="op-row">' +
-          '<button class="op-btn pri" id="oc-pre-rpg" style="flex:1">🎮 Chuẩn RPG</button>' +
-          '<button class="op-btn" id="oc-pre-vn" style="flex:1">📖 Visual Novel (Gọn)</button>' +
+        '<div class="op-row" style="gap:4px">' +
+          '<button class="op-btn pri" id="oc-pre-rpg" style="flex:1;padding:7px 4px;font-size:11.5px">🎮 RPG</button>' +
+          '<button class="op-btn" id="oc-pre-unity" style="flex:1;padding:7px 4px;font-size:11.5px">🧩 Unity / PC</button>' +
+          '<button class="op-btn" id="oc-pre-vn" style="flex:1;padding:7px 4px;font-size:11.5px">📖 VN</button>' +
         '</div>' +
         '<div class="op-row">' +
           '<button class="op-btn ok" id="oc-haptic" style="flex:1">📳 Rung phản hồi: BẬT</button>' +
@@ -539,10 +546,13 @@
     var editBanner = root.querySelector('#omni-edit-banner');
     var toastTimer = null;
 
+    var isUnityEngine = (cfg.engine === 'WIN_PC_STREAM') || /unity/i.test(cfg.engineLabel || '');
     var gameKey = String(cfg.gameId || (location.pathname + location.search)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
     var layoutStorageKey = 'omni_ios_layout_v2_' + gameKey;
+    var hasSavedLayout = false;
+    try { hasSavedLayout = !!localStorage.getItem(layoutStorageKey); } catch (e) {}
     var DEFAULT_LAYOUT = {
-      preset: 'rpg', // 'rpg' | 'vn'
+      preset: isUnityEngine ? 'unity' : 'rpg', // 'rpg' | 'unity' | 'vn'
       scale: 1.0,
       opacity: 0.8,
       barX: null,
@@ -560,6 +570,7 @@
       if (rawLay) {
         var pLay = JSON.parse(rawLay);
         layout = Object.assign({}, DEFAULT_LAYOUT, pLay);
+        if (!hasSavedLayout && isUnityEngine) layout.preset = 'unity';
         // Migrate old per-button right-pad scales into a single uniform cluster scale so buttons never overlap
         if ((typeof pLay.rightScale !== 'number' || !isFinite(pLay.rightScale)) && pLay && pLay.actScales) {
           var vals = Object.keys(pLay.actScales).map(function (k) { return parseFloat(pLay.actScales[k]); }).filter(function (n) { return isFinite(n) && n > 0; });
@@ -1102,18 +1113,27 @@
       window.visualViewport.addEventListener('resize', applyStageLayout);
     }
 
-    // Action buttons with per-button touch identifier tracking, 55ms anti-bounce & reference-counted keys
-    root.querySelectorAll('.omni-act-btn').forEach(function (btn) {
-      var parts = btn.dataset.k.split('|');
-      var code = parts[0], key = parts[1], kc = parseInt(parts[2], 10);
-      var srcId = 'act_' + code;
-      var heldTouchId = null;
-      var lastReleaseAt = 0;
+    // Action buttons with dynamic preset mappings (RPG vs Unity/PC), touch identifier tracking & 90ms anti-bounce
+    var actBtnRefs = [];
+    root.querySelectorAll('.omni-act-btn').forEach(function (btn, idx) {
+      var spec = { btn: btn, code: '', key: '', kc: 0, srcId: 'act_' + idx, heldTouchId: null, lastReleaseAt: 0 };
+      function syncSpec() {
+        var raw = (layout.preset === 'unity' && btn.dataset.unity) ? btn.dataset.unity : (btn.dataset.rpg || btn.dataset.k);
+        var parts = raw.split('|');
+        spec.code = parts[0];
+        spec.key = parts[1];
+        spec.kc = parseInt(parts[2], 10);
+        btn.dataset.k = parts[0] + '|' + parts[1] + '|' + parts[2];
+        if (parts[3]) btn.textContent = parts[3];
+      }
+      spec.syncSpec = syncSpec;
+      syncSpec();
+      actBtnRefs.push(spec);
       function releaseBtn() {
-        if (heldTouchId !== null) lastReleaseAt = performance.now();
-        heldTouchId = null;
+        if (spec.heldTouchId !== null) spec.lastReleaseAt = performance.now();
+        spec.heldTouchId = null;
         btn.classList.remove('active');
-        sendKeySource(srcId, code, key, kc, false);
+        sendKeySource(spec.srcId, spec.code, spec.key, spec.kc, false);
       }
       btn.addEventListener('touchstart', function (e) {
         if (editMode) {
@@ -1122,22 +1142,25 @@
         }
         e.preventDefault(); e.stopPropagation();
         var now = performance.now();
-        if (heldTouchId === null && (now - lastReleaseAt >= 90) && e.changedTouches.length > 0) {
-          heldTouchId = e.changedTouches[0].identifier;
+        if (spec.heldTouchId === null && (now - spec.lastReleaseAt >= 90) && e.changedTouches.length > 0) {
+          spec.heldTouchId = e.changedTouches[0].identifier;
           btn.classList.add('active');
           triggerHaptic('med');
-          sendKeySource(srcId, code, key, kc, true);
+          sendKeySource(spec.srcId, spec.code, spec.key, spec.kc, true);
         }
       }, { passive: false });
       btn.addEventListener('touchend', function (e) {
         if (editMode) return;
         e.preventDefault(); e.stopPropagation();
         for (var i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === heldTouchId) { releaseBtn(); break; }
+          if (e.changedTouches[i].identifier === spec.heldTouchId) { releaseBtn(); break; }
         }
       }, { passive: false });
       btn.addEventListener('touchcancel', function () { if (!editMode) releaseBtn(); });
     });
+    function applyActionPresetMappings() {
+      actBtnRefs.forEach(function (s) { s.syncSpec(); });
+    }
 
     // Drag-to-reposition handler (works accurately in 0°, +90°, -90° stage modes!)
     function bindDrag(el, xKey, yKey) {
@@ -1203,12 +1226,19 @@
     function setDirs(u, d, l, r) {
       var now = performance.now();
       var want = { u: !!u, d: !!d, l: !!l, r: !!r };
-      var keyMap = {
-        u: ['ArrowUp', 38],
-        d: ['ArrowDown', 40],
-        l: ['ArrowLeft', 37],
-        r: ['ArrowRight', 39]
-      };
+      var keyMap = (layout.preset === 'unity')
+        ? {
+            u: ['KeyW', 'w', 87],
+            d: ['KeyS', 's', 83],
+            l: ['KeyA', 'a', 65],
+            r: ['KeyD', 'd', 68]
+          }
+        : {
+            u: ['ArrowUp', 'ArrowUp', 38],
+            d: ['ArrowDown', 'ArrowDown', 40],
+            l: ['ArrowLeft', 'ArrowLeft', 37],
+            r: ['ArrowRight', 'ArrowRight', 39]
+          };
       ['u', 'd', 'l', 'r'].forEach(function (k) {
         if (want[k] === dirState[k]) return;
         if (want[k]) {
@@ -1216,11 +1246,11 @@
           if (now - lastDirReleaseAt[k] < 90) return;
           dirState[k] = true;
           triggerHaptic('light');
-          sendKeySource('dpad', keyMap[k][0], keyMap[k][0], keyMap[k][1], true);
+          sendKeySource('dpad', keyMap[k][0], keyMap[k][1], keyMap[k][2], true);
         } else {
           dirState[k] = false;
           lastDirReleaseAt[k] = now;
-          sendKeySource('dpad', keyMap[k][0], keyMap[k][0], keyMap[k][1], false);
+          sendKeySource('dpad', keyMap[k][0], keyMap[k][1], keyMap[k][2], false);
         }
       });
     }
@@ -1427,7 +1457,9 @@
     var ocAutoFadeBtn = root.querySelector('#oc-autofade');
     var ocFpsBtn = root.querySelector('#oc-fps');
     var ocPreRpg = root.querySelector('#oc-pre-rpg');
+    var ocPreUnity = root.querySelector('#oc-pre-unity');
     var ocPreVn = root.querySelector('#oc-pre-vn');
+    var ocEqBtns = root.querySelectorAll('#oc-eq-row [data-eq]');
     var autoFadeEnabled = localStorage.getItem('omni_ios_autofade') !== '0';
     var idleFadeTimer = null;
 
@@ -1544,26 +1576,42 @@
     syncHapticUi();
 
     function syncPresetUi() {
-      var isVn = (layout.preset === 'vn');
-      if (ocPreRpg) ocPreRpg.className = 'op-btn ' + (!isVn ? 'pri' : '');
-      if (ocPreVn) ocPreVn.className = 'op-btn ' + (isVn ? 'pri' : '');
+      var cur = layout.preset || 'rpg';
+      if (ocPreRpg) ocPreRpg.className = 'op-btn ' + (cur === 'rpg' ? 'pri' : '');
+      if (ocPreUnity) ocPreUnity.className = 'op-btn ' + (cur === 'unity' ? 'pri' : '');
+      if (ocPreVn) ocPreVn.className = 'op-btn ' + (cur === 'vn' ? 'pri' : '');
+    }
+    function switchPreset(preset, openMouse) {
+      releaseAllHeldKeys();
+      dirState.u = dirState.d = dirState.l = dirState.r = false;
+      layout.preset = preset;
+      saveLayout();
+      applyActionPresetMappings();
+      applyCtrlLayout();
+      syncPresetUi();
+      if (openMouse && !mouseVisible) {
+        mouseVisible = true;
+        mouseLayer.style.display = 'block';
+        if (mouseBtn) mouseBtn.classList.add('on');
+        updateCursorPos();
+      }
     }
     if (ocPreRpg) {
       ocPreRpg.onclick = function () {
-        layout.preset = 'rpg';
-        saveLayout();
-        applyCtrlLayout();
-        syncPresetUi();
-        showToast('🎮 Đã chuyển bố cục game này sang Chuẩn RPG (đầy đủ nút).', 1800);
+        switchPreset('rpg', false);
+        showToast('🎮 Bố cục RPG Maker (Mũi tên + Z/X/Space/Shift).', 1800);
+      };
+    }
+    if (ocPreUnity) {
+      ocPreUnity.onclick = function () {
+        switchPreset('unity', true);
+        showToast('🧩 Bố cục Unity/PC (Chuột ảo + WASD + E/Esc/Space/Shift).', 2100);
       };
     }
     if (ocPreVn) {
       ocPreVn.onclick = function () {
-        layout.preset = 'vn';
-        saveLayout();
-        applyCtrlLayout();
-        syncPresetUi();
-        showToast('📖 Đã chuyển sang chế độ Visual Novel (chỉ giữ Z/X gọn gàng).', 1900);
+        switchPreset('vn', false);
+        showToast('📖 Bố cục Visual Novel (chỉ giữ Z/X gọn gàng).', 1900);
       };
     }
     syncPresetUi();
@@ -1872,13 +1920,31 @@
       setTargetScale(selectedBtnTarget, getTargetScale(selectedBtnTarget) + 0.1);
     };
 
+    function syncEqUi() {
+      if (!ocEqBtns || !ocEqBtns.length) return;
+      var cur = (typeof window.__omniGetEq === 'function') ? window.__omniGetEq() : (localStorage.getItem('omni_ios_eq') || 'flat');
+      ocEqBtns.forEach(function (b) {
+        b.className = 'op-btn ' + (b.dataset.eq === cur ? 'pri' : '');
+      });
+    }
+    if (ocEqBtns && ocEqBtns.length) {
+      ocEqBtns.forEach(function (b) {
+        b.onclick = function () {
+          var preset = b.dataset.eq || 'flat';
+          if (typeof window.__omniSetEq === 'function') window.__omniSetEq(preset);
+          syncEqUi();
+          showToast('🎛 EQ âm thanh: ' + b.textContent, 1400);
+        };
+      });
+    }
     function syncCfgUi() {
       refreshAudioStat();
       if (cfg.isRemoteStream && typeof window.__omniGetVolume === 'function') {
         var pct = Math.round(window.__omniGetVolume() * 100);
         ocVol.value = String(pct);
-        ocVolVal.textContent = pct + '%';
+        ocVolVal.textContent = pct > 100 ? (pct + '% ⚡') : (pct + '%');
       }
+      if (cfg.isRemoteStream) syncEqUi();
       if (cfg.isRemoteStream && typeof window.__omniGetLaptopMute === 'function') {
         var lm = window.__omniGetLaptopMute();
         ocLaptopMute.textContent = lm ? '🔇 Đang tắt tiếng Laptop (chỉ iPhone nghe)' : '🔊 Đang phát tiếng cả Laptop & iPhone';
@@ -1923,7 +1989,7 @@
     };
     ocVol.oninput = function () {
       var pct = parseInt(ocVol.value, 10) || 0;
-      ocVolVal.textContent = pct + '%';
+      ocVolVal.textContent = pct > 100 ? (pct + '% ⚡') : (pct + '%');
       if (typeof window.__omniSetVolume === 'function') window.__omniSetVolume(pct / 100);
     };
     ocLaptopMute.onclick = function () {
@@ -1967,10 +2033,14 @@
       bumpIdleFade();
     }
     function resetLayout() {
+      releaseAllHeldKeys();
+      dirState.u = dirState.d = dirState.l = dirState.r = false;
       layout = Object.assign({}, DEFAULT_LAYOUT);
+      layout.preset = isUnityEngine ? 'unity' : 'rpg';
       gameBtns.buttons.forEach(function (b) { b.scale = 1.0; });
       saveGameBtns();
       saveLayout();
+      applyActionPresetMappings();
       applyCtrlLayout();
       syncCfgUi();
       showToast('↺ Đã đặt lại vị trí, kích thước (tất cả cụm/nút) và độ mờ mặc định.', 1800);
@@ -2425,10 +2495,18 @@
       try { window.webkit.messageHandlers.omniNav.postMessage('landscape_right'); } catch (e) {}
     }
     renderLeftController();
+    applyActionPresetMappings();
     renderCustomButtons();
     applyStageLayout();
     setTimeout(applyStageLayout, 220);
     applyCtrlLayout();
+    if (!hasSavedLayout && isUnityEngine) {
+      mouseVisible = true;
+      mouseLayer.style.display = 'block';
+      if (mouseBtn) mouseBtn.classList.add('on');
+      updateCursorPos();
+      showToast('🧩 Tự bật bố cục Unity/PC (Chuột ảo + WASD + E/Esc)', 2800);
+    }
     autoDetectGameButtons(false);
     bumpIdleFade();
   }
