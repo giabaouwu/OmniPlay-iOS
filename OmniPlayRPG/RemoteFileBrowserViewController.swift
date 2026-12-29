@@ -434,11 +434,12 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.timeoutInterval = 300.0
-        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+        let payload: [String: Any] = [
             "path": entry.path,
             "autoScan": autoScan,
             "password": password
-        ])
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
         URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
             DispatchQueue.main.async {
                 guard let self = self else { return }
