@@ -163,7 +163,11 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
         config.mediaTypesRequiringUserActionForPlayback = []
 
         let ucc = WKUserContentController()
-        ucc.add(self, name: "omniSaveFs")
+        // Only register local Files save bridge for offline iPhone games!
+        // Remote Laptop web games save over HTTP (/api/savefs/<id>).
+        if localGame != nil {
+            ucc.add(self, name: "omniSaveFs")
+        }
         ucc.add(self, name: "omniNav")
         config.userContentController = ucc
 
@@ -268,7 +272,9 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
-        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "omniSaveFs")
+        if localGame != nil {
+            webView?.configuration.userContentController.removeScriptMessageHandler(forName: "omniSaveFs")
+        }
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "omniNav")
     }
 }

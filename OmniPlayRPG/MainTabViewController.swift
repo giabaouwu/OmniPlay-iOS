@@ -629,6 +629,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "⚡ Cập nhật", style: .plain, target: self, action: #selector(manualSyncOta))
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(fetchRemoteGames)),
+            UIBarButtonItem(image: UIImage(systemName: "doc.text.magnifyingglass"), style: .plain, target: self, action: #selector(openRemoteLogs)),
             UIBarButtonItem(image: UIImage(systemName: "folder.badge.plus"), style: .plain, target: self, action: #selector(openRemoteFileBrowser)),
             UIBarButtonItem(image: UIImage(systemName: "network"), style: .plain, target: self, action: #selector(promptServerIP))
         ]
@@ -789,6 +790,14 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
             statusLbl.text = "Chưa kết nối được Laptop Windows"
             statusLbl.textColor = UIColor.systemOrange
         }
+    }
+
+    @objc private func openRemoteLogs() {
+        hapticLight.impactOccurred()
+        let logsVc = RemoteLogsViewController(serverBaseURL: serverBaseURL)
+        let nav = UINavigationController(rootViewController: logsVc)
+        nav.modalPresentationStyle = .fullScreen
+        (tabBarController ?? self).present(nav, animated: true)
     }
 
     @objc private func openRemoteFileBrowser() {
