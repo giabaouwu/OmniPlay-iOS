@@ -60,6 +60,42 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         let error: String?
     }
 
+    private struct ExtractJob: Decodable {
+        let id: String
+        let name: String
+        let path: String
+        let autoScan: Bool?
+        let status: String
+        let queuePos: Int?
+        let elapsedSec: Int?
+        let extractedBytes: Int64?
+        let extractedFiles: Int?
+        let extractedName: String?
+        let extractedDir: String?
+        let tool: String?
+        let alreadyExtracted: Bool?
+        let added: Int?
+        let reused: Int?
+        let updated: Int?
+        let games: [String]?
+        let error: String?
+        let needPassword: Bool?
+    }
+
+    private struct ExtractStartResp: Decodable {
+        let ok: Bool
+        let error: String?
+        let alreadyRunning: Bool?
+        let job: ExtractJob?
+    }
+
+    private struct ExtractJobsResp: Decodable {
+        let jobs: [ExtractJob]
+        let runningCount: Int
+        let queuedCount: Int?
+        let activeCount: Int?
+    }
+
     private struct ExtractResp: Decodable {
         let ok: Bool
         let error: String?
@@ -107,6 +143,13 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
     private let crumbScroll = UIScrollView()
     private let crumbStack = UIStackView()
     private let statsLabel = UILabel()
+    private let jobBanner = UIView()
+    private let jobSpinner = UIActivityIndicatorView(style: .medium)
+    private let jobLabel = UILabel()
+    private var jobBannerHeight: NSLayoutConstraint!
+    private var jobPollTimer: Timer?
+    private var trackedJobIds: Set<String> = []
+    private var handledDoneJobIds: Set<String> = []
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let footerBar = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterialDark))
     private let scanBtn = UIButton(type: .system)
@@ -156,6 +199,33 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
 
         setupLayout()
         loadDirectory(currentPath)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(onEnterBg), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(onEnterFg), name: UIApplication.willEnterForegroundNotification, object: nil)
+        pollExtractJobs()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        pollExtractJobs()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        stopJobPolling()
+    }
+
+    deinit {
+        stopJobPolling()
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func onEnterBg() {
+        stopJobPolling()
+    }
+
+    @objc private func onEnterFg() {
+        pollExtractJobs()
     }
 
     private func setupLayout() {
@@ -179,6 +249,26 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         statsLabel.text = "  Đang đọc danh sách tệp…"
         statsLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(statsLabel)
+
+        // Live background extraction banner
+        jobBanner.backgroundColor = UIColor(red: 0.08, green: 0.16, blue: 0.34, alpha: 0.96)
+        jobBanner.layer.cornerRadius = 12
+        jobBanner.layer.borderWidth = 1
+        jobBanner.layer.borderColor = accentCol.withAlphaComponent(0.45).cgColor
+        jobBanner.clipsToBounds = true
+        jobBanner.isHidden = true
+        jobBanner.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(jobBanner)
+
+        jobSpinner.color = accentCol
+        jobSpinner.translatesAutoresizingMaskIntoConstraints = false
+        jobBanner.addSubview(jobSpinner)
+
+        jobLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        jobLabel.textColor = UIColor(red: 0.80, green: 0.89, blue: 1.0, alpha: 1.0)
+        jobLabel.numberOfLines = 2
+        jobLabel.translatesAutoresizingMaskIntoConstraints = false
+        jobBanner.addSubview(jobLabel)
 
         // Table
         tableView.backgroundColor = bgCol
@@ -256,7 +346,18 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
             statsLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
             statsLabel.heightAnchor.constraint(equalToConstant: 26),
 
-            tableView.topAnchor.constraint(equalTo: statsLabel.bottomAnchor),
+            jobBanner.topAnchor.constraint(equalTo: statsLabel.bottomAnchor, constant: 4),
+            jobBanner.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            jobBanner.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+
+            jobSpinner.leadingAnchor.constraint(equalTo: jobBanner.leadingAnchor, constant: 12),
+            jobSpinner.centerYAnchor.constraint(equalTo: jobBanner.centerYAnchor),
+
+            jobLabel.leadingAnchor.constraint(equalTo: jobSpinner.trailingAnchor, constant: 10),
+            jobLabel.trailingAnchor.constraint(equalTo: jobBanner.trailingAnchor, constant: -12),
+            jobLabel.centerYAnchor.constraint(equalTo: jobBanner.centerYAnchor),
+
+            tableView.topAnchor.constraint(equalTo: jobBanner.bottomAnchor, constant: 4),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -288,6 +389,8 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
             loadingLabel.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16),
             loadingLabel.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -20)
         ])
+        jobBannerHeight = jobBanner.heightAnchor.constraint(equalToConstant: 0)
+        jobBannerHeight.isActive = true
     }
 
     @objc private func closeSelf() {
@@ -567,13 +670,89 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         present(ac, animated: true)
     }
 
+    private func startJobPolling() {
+        if jobPollTimer != nil { return }
+        jobPollTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
+            self?.pollExtractJobs()
+        }
+    }
+
+    private func stopJobPolling() {
+        jobPollTimer?.invalidate()
+        jobPollTimer = nil
+    }
+
+    private func updateJobBanner(jobs: [ExtractJob], runningCount: Int, queuedCount: Int = 0) {
+        let activeTotal = runningCount + queuedCount
+        if let active = jobs.first(where: { $0.status == "running" }) ?? jobs.first(where: { $0.status == "queued" }) {
+            let mb = formatBytes(active.extractedBytes ?? 0)
+            let sec = active.elapsedSec ?? 0
+            let qSuffix = queuedCount > 0 ? " • +\(queuedCount) chờ" : ""
+            if active.status == "queued" {
+                jobLabel.text = "📋 Đã xếp hàng giải nén: \(active.name) (#\(active.queuePos ?? 1)\(qSuffix))\nLaptop tự giải nén nối tiếp từng tệp!"
+            } else {
+                let extra = (mb.isEmpty ? "\(sec)s" : "\(mb) • \(sec)s") + qSuffix
+                jobLabel.text = "⏳ Đang giải nén nền: \(active.name) (\(extra))\nXong sẽ tự báo thông báo iPhone & thêm game!"
+            }
+            jobBanner.isHidden = false
+            jobBannerHeight.constant = 46
+            jobSpinner.startAnimating()
+            if activeTotal > 0 { startJobPolling() }
+        } else {
+            jobSpinner.stopAnimating()
+            jobBanner.isHidden = true
+            jobBannerHeight.constant = 0
+            stopJobPolling()
+        }
+    }
+
+    private func pollExtractJobs() {
+        guard let url = URL(string: "\(serverBaseURL)/api/extract/jobs") else { return }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 8.0
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            DispatchQueue.main.async {
+                guard let self = self,
+                      let data = data,
+                      let parsed = try? JSONDecoder().decode(ExtractJobsResp.self, from: data) else { return }
+                self.updateJobBanner(jobs: parsed.jobs, runningCount: parsed.runningCount, queuedCount: parsed.queuedCount ?? 0)
+                for j in parsed.jobs where self.trackedJobIds.contains(j.id) && !self.handledDoneJobIds.contains(j.id) {
+                    if j.status == "done" {
+                        self.handledDoneJobIds.insert(j.id)
+                        self.loadDirectory(self.currentPath)
+                        let added = j.added ?? 0
+                        let reused = j.reused ?? 0
+                        let updated = j.updated ?? 0
+                        if added > 0 || reused > 0 || updated > 0 { self.onLibraryChanged?() }
+                        let folder = j.extractedName ?? "thư mục mới"
+                        var msg = "Đã giải nén xong \(j.name) bằng \(j.tool ?? "") ra:\n• \(folder)"
+                        if (j.autoScan ?? true) {
+                            if added > 0 { msg += "\n\n✅ Đã tự thêm \(added) game vào thư viện!" }
+                            else if reused > 0 { msg += "\n\n✅ Game đã có sẵn trong thư viện (giữ nguyên Save)!" }
+                            else if updated > 0 { msg += "\n\n✅ Đã cập nhật đường dẫn game trong thư viện!" }
+                        }
+                        self.showAlert(title: "🎉 Giải nén nền hoàn tất!", message: msg)
+                    } else if j.status == "need_password" {
+                        self.handledDoneJobIds.insert(j.id)
+                        let dummy = BrowseEntry(name: j.name, path: j.path, isDir: false, kind: "archive", ext: nil, size: nil, mtime: nil, ctime: nil, addedAt: nil, badge: nil, canExtract: true)
+                        self.promptPasswordAndExtract(entry: dummy)
+                    } else if j.status == "error" {
+                        self.handledDoneJobIds.insert(j.id)
+                        self.showAlert(title: "Giải nén thất bại", message: j.error ?? "Không rõ nguyên nhân.")
+                    }
+                }
+            }
+        }.resume()
+    }
+
     private func runExtract(entry: BrowseEntry, autoScan: Bool, password: String) {
-        guard let url = URL(string: "\(serverBaseURL)/api/extract") else { return }
-        setLoading(true, text: "Đang giải nén \(entry.name)\ntrên Laptop Windows…\n(Giữ nguyên file nén gốc)")
+        guard let url = URL(string: "\(serverBaseURL)/api/extract/start") else { return }
+        setLoading(true, text: "Đang gửi lệnh giải nén nền\n\(entry.name)…")
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.timeoutInterval = 300.0
+        req.timeoutInterval = 15.0
         let payload: [String: Any] = [
             "path": entry.path,
             "autoScan": autoScan,
@@ -584,27 +763,19 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.setLoading(false)
-                guard let data = data, let parsed = try? JSONDecoder().decode(ExtractResp.self, from: data) else {
-                    self.showAlert(title: "Lỗi giải nén", message: err?.localizedDescription ?? "Không nhận được phản hồi từ Laptop.")
+                guard let data = data, let parsed = try? JSONDecoder().decode(ExtractStartResp.self, from: data) else {
+                    self.showAlert(title: "Lỗi giải nén", message: err?.localizedDescription ?? "Không kết nối được Laptop.")
                     return
                 }
-                if !parsed.ok {
-                    if parsed.needPassword == true {
-                        self.promptPasswordAndExtract(entry: entry)
-                        return
-                    }
-                    self.showAlert(title: "Giải nén thất bại", message: parsed.error ?? "Không rõ nguyên nhân.")
+                guard parsed.ok, let job = parsed.job else {
+                    self.showAlert(title: "Không thể giải nén", message: parsed.error ?? "Không rõ nguyên nhân.")
                     return
                 }
-                let folderName = parsed.extractedName ?? "thư mục mới"
-                let added = parsed.added ?? 0
-                let reused = parsed.reused ?? 0
-                let updated = parsed.updated ?? 0
-                let alreadyExtracted = parsed.alreadyExtracted == true
-                let tool = parsed.tool ?? ""
-                self.loadDirectory(self.currentPath)
-                if added > 0 || reused > 0 || updated > 0 { self.onLibraryChanged?() }
-                if alreadyExtracted {
+                if job.status == "done" && job.alreadyExtracted == true {
+                    let folderName = job.extractedName ?? "thư mục cũ"
+                    let added = job.added ?? 0
+                    self.loadDirectory(self.currentPath)
+                    if added > 0 || (job.reused ?? 0) > 0 || (job.updated ?? 0) > 0 { self.onLibraryChanged?() }
                     var msg = "Tệp \(entry.name) đã được giải nén sẵn ở thư mục:\n• \(folderName)\n\nOmniPlay đã tái sử dụng bản cũ (không tạo thư mục trùng & giữ nguyên toàn bộ Save, tệp nén gốc vẫn giữ nguyên)!"
                     if autoScan {
                         msg += added > 0
@@ -612,21 +783,27 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
                             : "\n\n✅ Game đã sẵn sàng trong thư viện — chơi ngay với Save cũ!"
                     }
                     self.showAlert(title: "📂 Đã có sẵn bản giải nén!", message: msg)
-                } else {
-                    var msg = "Đã giải nén bằng \(tool) ra thư mục:\n• \(folderName)\n(Tệp nén gốc \(entry.name) vẫn được giữ nguyên!)"
-                    if autoScan {
-                        if added > 0 {
-                            msg += "\n\n✅ Đã tự thêm \(added) game vào thư viện!"
-                        } else if reused > 0 {
-                            msg += "\n\n✅ Game đã có sẵn trong thư viện (giữ nguyên Save) — mở lên chơi ngay!"
-                        } else if updated > 0 {
-                            msg += "\n\n✅ Đã cập nhật đường dẫn game trong thư viện — mở lên chơi ngay!"
-                        } else {
-                            msg += "\n\n(Không tự nhận diện được game RPG Maker bên trong — bạn có thể mở thư mục đó để kiểm tra.)"
-                        }
-                    }
-                    self.showAlert(title: "🎉 Giải nén hoàn tất!", message: msg)
+                    return
                 }
+                self.trackedJobIds.insert(job.id)
+                OmniExtractMonitor.shared.track(jobId: job.id, serverBaseURL: self.serverBaseURL)
+                let qPos = job.queuePos ?? 0
+                let isQueued = job.status == "queued"
+                self.updateJobBanner(jobs: [job], runningCount: isQueued ? 0 : 1, queuedCount: isQueued ? max(1, qPos) : 0)
+                self.startJobPolling()
+                let title: String
+                let body: String
+                if parsed.alreadyRunning == true {
+                    title = "⏳ Tệp đã có trong hàng đợi"
+                    body = "\(entry.name) đang được xử lý trên Laptop."
+                } else if isQueued && qPos > 1 {
+                    title = "📋 Đã xếp hàng (#\(qPos)) giải nén nền!"
+                    body = "Laptop sẽ giải nén nối tiếp từng tệp (không làm chậm ổ cứng).\n\nBạn có thể đóng app hoặc chơi game khác — iPhone sẽ tự báo thông báo khi hoàn tất!"
+                } else {
+                    title = "🚀 Đã bắt đầu giải nén chạy nền!"
+                    body = "Laptop đang giải nén \(entry.name) (giữ nguyên file nén gốc).\n\nBạn có thể đóng app hoặc chơi game khác — iPhone sẽ tự báo thông báo khi hoàn tất!"
+                }
+                self.showAlert(title: title, message: body)
             }
         }.resume()
     }

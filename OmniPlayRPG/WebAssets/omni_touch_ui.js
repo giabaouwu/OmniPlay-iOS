@@ -334,13 +334,16 @@
       '#omni-more-menu button.on{background:linear-gradient(135deg,#2563eb,#4f46e5);border-color:rgba(147,197,253,.45);color:#fff}' +
       '.omni-act-btn{width:58px;height:58px;border-radius:50%;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.26);color:#f8fafc;font-size:11px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.2),0 5px 14px rgba(0,0,0,.38);transform:scale(var(--btn-sc,1));transition:transform .08s ease,filter .08s ease;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
       '.omni-act-btn.active{transform:scale(calc(var(--btn-sc,1) * .92));filter:brightness(1.3);border-color:rgba(255,255,255,.78);box-shadow:0 0 16px rgba(255,255,255,.4)}' +
-      '#omni-ios-mouse{position:fixed;inset:0;display:none;pointer-events:auto;touch-action:none;z-index:4}' +
-      '#omni-ios-cursor{position:fixed;width:24px;height:24px;pointer-events:none;z-index:2147483642;left:50%;top:50%;filter:drop-shadow(0 2px 4px rgba(0,0,0,.65));transition:transform .08s ease}' +
-      '#omni-cursor-ring{position:fixed;width:28px;height:28px;border-radius:50%;pointer-events:none;z-index:2147483641;left:50%;top:50%;transform:translate(-50%,-50%) scale(.4);border:2px solid #34d399;background:rgba(16,185,129,.18);opacity:0;transition:opacity .12s ease,transform .18s ease}' +
+      '#omni-ios-mouse{position:fixed;inset:0;display:none;pointer-events:auto;touch-action:none;z-index:1}' +
+      '#omni-ios-cursor{position:fixed;display:none;width:24px;height:24px;pointer-events:none;z-index:2147483642;left:50%;top:50%;filter:drop-shadow(0 2px 4px rgba(0,0,0,.65));transition:transform .08s ease}' +
+      '#omni-cursor-ring{position:fixed;display:none;width:28px;height:28px;border-radius:50%;pointer-events:none;z-index:2147483641;left:50%;top:50%;transform:translate(-50%,-50%) scale(.4);border:2px solid #34d399;background:rgba(16,185,129,.18);opacity:0;transition:opacity .12s ease,transform .18s ease}' +
       '#omni-cursor-ring.dragging{opacity:1;transform:translate(-50%,-50%) scale(1.05);border-color:#34d399;background:rgba(16,185,129,.22);box-shadow:0 0 14px rgba(52,211,153,.55)}' +
       '#omni-cursor-ring.tap-l{opacity:1;transform:translate(-50%,-50%) scale(1.35);border-color:#60a5fa;background:rgba(59,130,246,.22)}' +
       '#omni-cursor-ring.tap-r{opacity:1;transform:translate(-50%,-50%) scale(1.35);border-color:#c084fc;background:rgba(139,92,246,.22)}' +
-      '#omni-ios-mdock{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px 6px;background:rgba(9,13,22,.76);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);border-radius:99px;box-shadow:0 8px 26px rgba(0,0,0,.5);pointer-events:auto}' +
+      '#omni-ios-mdock{position:fixed;z-index:6;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:4px;padding:4px 6px;background:rgba(9,13,22,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.2);border-radius:99px;box-shadow:0 8px 26px rgba(0,0,0,.55);pointer-events:auto;touch-action:none}' +
+      '#omni-ios-mdock .mdock-grip{display:inline-flex;align-items:center;justify-content:center;padding:4px 6px;color:#94a3b8;font-size:15px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}' +
+      '#omni-ios-mdock .mdock-grip:active{cursor:grabbing;color:#f8fafc}' +
+      '#omni-ios-mdock.dragging{border-color:rgba(96,165,250,.75);box-shadow:0 0 18px rgba(59,130,246,.45)}' +
       '#omni-ios-mdock button{border:0;border-radius:99px;min-width:36px;height:32px;padding:0 11px;font-size:12px;font-weight:700;color:#f1f5f9;background:rgba(30,41,59,.78);display:inline-flex;align-items:center;justify-content:center;gap:3px;transition:transform .08s ease,background .12s ease}' +
       '#omni-ios-mdock button:active{transform:scale(.92)}' +
       '#omni-ios-mdock button.ml{background:rgba(37,99,235,.72)}' +
@@ -384,17 +387,17 @@
     var root = document.createElement('div');
     root.id = 'omni-ios-ui';
     root.innerHTML =
-      '<div id="omni-ios-mouse">' +
-        '<div id="omni-cursor-ring"></div>' +
-        '<svg id="omni-ios-cursor" viewBox="0 0 24 24"><path d="M2 2 L2 20 L7.5 14.5 L12 22 L15 20.5 L10.5 13 L18 13 Z" fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/></svg>' +
-        '<div id="omni-ios-mdock">' +
-          '<button id="om-l" class="ml">L</button>' +
-          '<button id="om-drag" class="mdrag">✊ Kéo</button>' +
-          '<button id="om-r" class="mr">R</button>' +
-          '<button id="om-wu">▲</button>' +
-          '<button id="om-wd">▼</button>' +
-          '<button id="om-x" class="mclose" title="Đóng chuột ảo">✕</button>' +
-        '</div>' +
+      '<div id="omni-ios-mouse"></div>' +
+      '<div id="omni-cursor-ring"></div>' +
+      '<svg id="omni-ios-cursor" viewBox="0 0 24 24"><path d="M2 2 L2 20 L7.5 14.5 L12 22 L15 20.5 L10.5 13 L18 13 Z" fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/></svg>' +
+      '<div id="omni-ios-mdock">' +
+        '<span class="mdock-grip" id="om-grip" title="Kéo di chuyển thanh chuột ảo (chạm đúp để về giữa)">⠿</span>' +
+        '<button id="om-l" class="ml">L</button>' +
+        '<button id="om-drag" class="mdrag">✊ Kéo</button>' +
+        '<button id="om-r" class="mr">R</button>' +
+        '<button id="om-wu">▲</button>' +
+        '<button id="om-wd">▼</button>' +
+        '<button id="om-x" class="mclose" title="Đóng chuột ảo">✕</button>' +
       '</div>' +
       '<div id="omni-ios-pad">' +
         '<div id="omni-custom-layer"></div>' +
@@ -540,6 +543,8 @@
     var rightCtrl = root.querySelector('.omni-right-ctrl');
     var customLayer = root.querySelector('#omni-custom-layer');
     var mouseLayer = root.querySelector('#omni-ios-mouse');
+    var mouseDock = root.querySelector('#omni-ios-mdock');
+    var mouseGrip = root.querySelector('#om-grip');
     var cursorEl = root.querySelector('#omni-ios-cursor');
     var cursorRing = root.querySelector('#omni-cursor-ring');
     var toastEl = root.querySelector('#omni-ios-toast');
@@ -559,6 +564,8 @@
       opacity: 0.8,
       barX: null,
       barY: null,
+      mdockX: null,
+      mdockY: null,
       leftX: null,
       leftY: null,
       rightX: null,
@@ -924,7 +931,46 @@
     var initSt = window.__omniStageSize();
     var curX = initSt.w * 0.5, curY = initSt.h * 0.5;
     var mLastX = 0, mLastY = 0, mDownTime = 0, mTotalMove = 0, mMaxFingers = 0, mDragLocked = false, mLastMoveSent = 0;
-    var mLastTapAt = 0, mTapDragActive = false, mRingTimer = null;
+    var mLastTapAt = 0, mTapDragActive = false, mRingTimer = null, mPrimaryTid = null;
+
+    function applyMouseDockPos() {
+      if (!mouseDock) return;
+      var st = window.__omniStageSize();
+      if (layout.mdockX !== null && layout.mdockY !== null && isFinite(layout.mdockX) && isFinite(layout.mdockY)) {
+        var dw = mouseDock.offsetWidth || 260;
+        var dh = mouseDock.offsetHeight || 40;
+        var cx = Math.max(0, Math.min(Math.max(0, st.w - dw), layout.mdockX));
+        var cy = Math.max(0, Math.min(Math.max(0, st.h - dh), layout.mdockY));
+        layout.mdockX = cx;
+        layout.mdockY = cy;
+        mouseDock.style.left = cx + 'px';
+        mouseDock.style.top = cy + 'px';
+        mouseDock.style.bottom = 'auto';
+        mouseDock.style.transform = 'none';
+      } else {
+        mouseDock.style.left = '50%';
+        mouseDock.style.top = '';
+        mouseDock.style.bottom = 'max(10px,env(safe-area-inset-bottom))';
+        mouseDock.style.transform = 'translateX(-50%)';
+      }
+    }
+
+    function setMouseVisible(on) {
+      mouseVisible = !!on;
+      if (!mouseVisible && (mDragLocked || mTapDragActive)) {
+        mTapDragActive = false;
+        setMouseDragLock(false);
+      }
+      mouseLayer.style.display = mouseVisible ? 'block' : 'none';
+      cursorEl.style.display = mouseVisible ? 'block' : 'none';
+      if (cursorRing) cursorRing.style.display = mouseVisible ? 'block' : 'none';
+      if (mouseDock) mouseDock.style.display = mouseVisible ? 'flex' : 'none';
+      if (mouseBtn) mouseBtn.classList.toggle('on', mouseVisible);
+      if (mouseVisible) {
+        updateCursorPos();
+        applyMouseDockPos();
+      }
+    }
 
     function pulseCursorRing(kind) {
       if (!cursorRing) return;
@@ -989,6 +1035,7 @@
         body.style.transform = '';
       }
       updateCursorPos();
+      applyMouseDockPos();
       applyCtrlLayout();
       clampPanels();
       if (typeof window.__omniOnStageResize === 'function') {
@@ -1349,13 +1396,24 @@
       sendMouse(action, curX / Math.max(1, s.w), curY / Math.max(1, s.h), btn || 0, wheel || 0);
     }
 
+    // Multi-touch isolated Virtual Mouse trackpad (uses e.targetTouches so D-Pad/Buttons work SIMULTANEOUSLY!)
+    function findTargetTouch(touchList, tid) {
+      if (!touchList) return null;
+      for (var i = 0; i < touchList.length; i++) {
+        if (touchList[i].identifier === tid) return touchList[i];
+      }
+      return null;
+    }
+
     mouseLayer.addEventListener('touchstart', function (e) {
-      if (e.target.closest && e.target.closest('#omni-ios-mdock')) return;
       e.preventDefault(); e.stopPropagation();
-      mMaxFingers = Math.max(mMaxFingers, e.touches.length);
-      if (e.touches.length === 1) {
+      var tt = e.targetTouches;
+      mMaxFingers = Math.max(mMaxFingers, tt.length);
+      if (tt.length === 1) {
+        var t0 = tt[0];
         var nowMs = Date.now();
-        mLastX = e.touches[0].clientX; mLastY = e.touches[0].clientY;
+        mPrimaryTid = t0.identifier;
+        mLastX = t0.clientX; mLastY = t0.clientY;
         mDownTime = nowMs; mTotalMove = 0; mMaxFingers = 1;
         // MacBook Trackpad-style double-tap & hold to drag smoothly with 1 finger!
         if (!mDragLocked && (nowMs - mLastTapAt < 260)) {
@@ -1364,21 +1422,27 @@
           triggerHaptic('light');
           emitMouse('mousedown', 0);
         }
+      } else if (tt.length >= 2 && mPrimaryTid === null) {
+        mPrimaryTid = tt[0].identifier;
+        mLastX = tt[0].clientX; mLastY = tt[0].clientY;
       }
     }, { passive: false });
 
     mouseLayer.addEventListener('touchmove', function (e) {
-      if (e.target.closest && e.target.closest('#omni-ios-mdock')) return;
       e.preventDefault(); e.stopPropagation();
-      var rawDx = e.touches[0].clientX - mLastX;
-      var rawDy = e.touches[0].clientY - mLastY;
-      mLastX = e.touches[0].clientX;
-      mLastY = e.touches[0].clientY;
+      var tt = e.targetTouches;
+      if (!tt || !tt.length) return;
+      var t = findTargetTouch(tt, mPrimaryTid) || tt[0];
+      mPrimaryTid = t.identifier;
+      var rawDx = t.clientX - mLastX;
+      var rawDy = t.clientY - mLastY;
+      mLastX = t.clientX;
+      mLastY = t.clientY;
       var d = window.__omniToStageDelta(rawDx, rawDy);
-      if (e.touches.length >= 2) {
+      if (tt.length >= 2) {
         mTotalMove += Math.abs(d.dy);
         emitMouse('wheel', 0, -d.dy * 2.2);
-      } else if (e.touches.length === 1) {
+      } else if (tt.length === 1) {
         var dist = Math.hypot(d.dx, d.dy);
         mTotalMove += dist;
         // Smooth precision curve: 0.85x slow for tiny buttons, up to 2.2x on fast swipes
@@ -1390,28 +1454,129 @@
     }, { passive: false });
 
     function finishMouseTouch(e) {
-      if (e.target.closest && e.target.closest('#omni-ios-mdock')) return;
       e.preventDefault(); e.stopPropagation();
-      if (e.touches.length === 0) {
-        if (mTapDragActive) {
-          mTapDragActive = false;
-          syncCursorDragVisual();
-          emitMouse('mouseup', 0);
-          mLastTapAt = 0;
-          return;
+      var tt = e.targetTouches;
+      if (tt && tt.length > 0) {
+        // Primary finger lifted while another finger remains on trackpad -> smooth handoff (no jump!)
+        if (!findTargetTouch(tt, mPrimaryTid)) {
+          mPrimaryTid = tt[0].identifier;
+          mLastX = tt[0].clientX;
+          mLastY = tt[0].clientY;
         }
-        if (Date.now() - mDownTime < 250 && mTotalMove < 12) {
-          var btn = mMaxFingers >= 2 ? 2 : 0;
-          mLastTapAt = (btn === 0) ? Date.now() : 0;
-          pulseCursorRing(btn);
-          triggerHaptic(btn === 2 ? 'med' : 'light');
-          emitMouse('mousedown', btn);
-          emitMouse('mouseup', btn);
-        }
+        return;
+      }
+      mPrimaryTid = null;
+      if (mTapDragActive) {
+        mTapDragActive = false;
+        syncCursorDragVisual();
+        emitMouse('mouseup', 0);
+        mLastTapAt = 0;
+        return;
+      }
+      if (Date.now() - mDownTime < 250 && mTotalMove < 12) {
+        var btn = mMaxFingers >= 2 ? 2 : 0;
+        mLastTapAt = (btn === 0) ? Date.now() : 0;
+        pulseCursorRing(btn);
+        triggerHaptic(btn === 2 ? 'med' : 'light');
+        emitMouse('mousedown', btn);
+        emitMouse('mouseup', btn);
       }
     }
     mouseLayer.addEventListener('touchend', finishMouseTouch, { passive: false });
     mouseLayer.addEventListener('touchcancel', finishMouseTouch, { passive: false });
+
+    // Draggable Virtual Mouse Dock (drag via grip ⠿ or non-button background; double-tap grip to reset center)
+    (function bindMouseDockDrag() {
+      if (!mouseDock) return;
+      var dragging = false, dragTid = null, lx = 0, ly = 0, lastTap = 0;
+      function initDockXY() {
+        if (layout.mdockX === null || layout.mdockY === null || !isFinite(layout.mdockX) || !isFinite(layout.mdockY)) {
+          var rc = mouseDock.getBoundingClientRect();
+          var tl = window.__omniToStage(rc.left, rc.top);
+          var tr = window.__omniToStage(rc.right, rc.top);
+          var bl = window.__omniToStage(rc.left, rc.bottom);
+          var br = window.__omniToStage(rc.right, rc.bottom);
+          layout.mdockX = Math.min(tl.x, tr.x, bl.x, br.x);
+          layout.mdockY = Math.min(tl.y, tr.y, bl.y, br.y);
+        }
+      }
+      function resetDockPos() {
+        layout.mdockX = null;
+        layout.mdockY = null;
+        saveLayout();
+        applyMouseDockPos();
+        showToast('⌖ Đã đưa thanh chuột ảo về giữa đáy.', 1500);
+      }
+      mouseDock.addEventListener('touchstart', function (e) {
+        if (e.target.closest && e.target.closest('button')) return;
+        e.preventDefault(); e.stopPropagation();
+        var now = Date.now();
+        if (mouseGrip && e.target === mouseGrip && now - lastTap < 300) {
+          resetDockPos();
+          lastTap = 0;
+          return;
+        }
+        lastTap = now;
+        initDockXY();
+        dragging = true;
+        dragTid = e.changedTouches[0].identifier;
+        lx = e.changedTouches[0].clientX;
+        ly = e.changedTouches[0].clientY;
+        mouseDock.classList.add('dragging');
+      }, { passive: false });
+      mouseDock.addEventListener('touchmove', function (e) {
+        if (!dragging) return;
+        e.preventDefault(); e.stopPropagation();
+        var t = findTargetTouch(e.touches, dragTid) || e.touches[0];
+        if (!t) return;
+        var d = window.__omniToStageDelta(t.clientX - lx, t.clientY - ly);
+        lx = t.clientX; ly = t.clientY;
+        layout.mdockX = (layout.mdockX || 0) + d.dx;
+        layout.mdockY = (layout.mdockY || 0) + d.dy;
+        applyMouseDockPos();
+      }, { passive: false });
+      function endDockDrag(e) {
+        if (!dragging) return;
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        dragging = false;
+        dragTid = null;
+        mouseDock.classList.remove('dragging');
+        saveLayout();
+      }
+      mouseDock.addEventListener('touchend', endDockDrag, { passive: false });
+      mouseDock.addEventListener('touchcancel', endDockDrag, { passive: false });
+      mouseDock.addEventListener('mousedown', function (e) {
+        if (e.target.closest && e.target.closest('button')) return;
+        e.preventDefault(); e.stopPropagation();
+        initDockXY();
+        dragging = true;
+        lx = e.clientX; ly = e.clientY;
+        mouseDock.classList.add('dragging');
+        var onMove = function (ev) {
+          if (!dragging) return;
+          var d = window.__omniToStageDelta(ev.clientX - lx, ev.clientY - ly);
+          lx = ev.clientX; ly = ev.clientY;
+          layout.mdockX = (layout.mdockX || 0) + d.dx;
+          layout.mdockY = (layout.mdockY || 0) + d.dy;
+          applyMouseDockPos();
+        };
+        var onUp = function () {
+          dragging = false;
+          mouseDock.classList.remove('dragging');
+          saveLayout();
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+      if (mouseGrip) {
+        mouseGrip.addEventListener('dblclick', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          resetDockPos();
+        });
+      }
+    })();
 
     var btnL = root.querySelector('#om-l'), btnR = root.querySelector('#om-r'), btnDrag = root.querySelector('#om-drag'), btnCloseM = root.querySelector('#om-x');
     function setMouseDragLock(on) {
@@ -1432,12 +1597,7 @@
     root.querySelector('#om-wu').onclick = function () { emitMouse('wheel', 0, -140); };
     root.querySelector('#om-wd').onclick = function () { emitMouse('wheel', 0, 140); };
     if (btnCloseM) {
-      btnCloseM.onclick = function () {
-        if (mDragLocked || mTapDragActive) { mTapDragActive = false; setMouseDragLock(false); }
-        mouseVisible = false;
-        mouseLayer.style.display = 'none';
-        mouseBtn.classList.remove('on');
-      };
+      btnCloseM.onclick = function () { setMouseVisible(false); };
     }
 
     // Top bar actions
@@ -1594,10 +1754,7 @@
       applyCtrlLayout();
       syncPresetUi();
       if (openMouse && !mouseVisible) {
-        mouseVisible = true;
-        mouseLayer.style.display = 'block';
-        if (mouseBtn) mouseBtn.classList.add('on');
-        updateCursorPos();
+        setMouseVisible(true);
       }
     }
     if (ocPreRpg) {
@@ -2046,6 +2203,7 @@
       saveLayout();
       applyActionPresetMappings();
       applyCtrlLayout();
+      applyMouseDockPos();
       syncCfgUi();
       showToast('↺ Đã đặt lại vị trí, kích thước (tất cả cụm/nút) và độ mờ mặc định.', 1800);
     }
@@ -2397,14 +2555,7 @@
     };
 
     mouseBtn.onclick = function () {
-      mouseVisible = !mouseVisible;
-      if (!mouseVisible && (mDragLocked || mTapDragActive)) {
-        mTapDragActive = false;
-        setMouseDragLock(false);
-      }
-      mouseLayer.style.display = mouseVisible ? 'block' : 'none';
-      mouseBtn.classList.toggle('on', mouseVisible);
-      updateCursorPos();
+      setMouseVisible(!mouseVisible);
     };
 
     // Force-Landscape Rotation Button (works EVEN when iPhone Portrait Orientation Lock is ON!)
@@ -2512,10 +2663,7 @@
     setTimeout(applyStageLayout, 220);
     applyCtrlLayout();
     if (!hasSavedLayout && isUnityEngine) {
-      mouseVisible = true;
-      mouseLayer.style.display = 'block';
-      if (mouseBtn) mouseBtn.classList.add('on');
-      updateCursorPos();
+      setMouseVisible(true);
       showToast('🧩 Tự bật bố cục Unity/PC (Chuột ảo + WASD + E/Esc)', 2800);
     }
     autoDetectGameButtons(false);

@@ -644,6 +644,9 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
     private var filteredGames: [RemoteGame] = []
     private var filterKind: FilterKind = .all
     private var isConnected = false
+    private var bgExtractPollTimer: Timer?
+    private var lastRunningExtractCount = 0
+    private var bgExtractStatusText: String?
     private let searchController = UISearchController(searchResultsController: nil)
     private let statusDot = UIView()
     private let statusLbl = UILabel()
@@ -683,6 +686,71 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
 
         buildHeaderCard()
         fetchRemoteGames()
+        NotificationCenter.default.addObserver(self, selector: #selector(onAppForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        checkBackgroundExtracts()
+    }
+
+    deinit {
+        bgExtractPollTimer?.invalidate()
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func onAppForeground() {
+        checkBackgroundExtracts()
+    }
+
+    private func checkBackgroundExtracts() {
+        guard let url = URL(string: "\(serverBaseURL)/api/extract/jobs") else { return }
+        struct MiniJob: Decodable {
+            let status: String
+            let elapsedSec: Int?
+            let extractedBytes: Int64?
+        }
+        struct MiniJobsResp: Decodable {
+            let jobs: [MiniJob]
+            let runningCount: Int
+            let queuedCount: Int?
+            let activeCount: Int?
+        }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 4.0
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            DispatchQueue.main.async {
+                guard let self = self,
+                      let data = data,
+                      let parsed = try? JSONDecoder().decode(MiniJobsResp.self, from: data) else { return }
+                let queued = parsed.queuedCount ?? 0
+                let activeCount = parsed.activeCount ?? (parsed.runningCount + queued)
+                if activeCount > 0 {
+                    let active = parsed.jobs.first(where: { $0.status == "running" }) ?? parsed.jobs.first(where: { $0.status == "queued" })
+                    let mb = Int((active?.extractedBytes ?? 0) / (1024 * 1024))
+                    let sec = active?.elapsedSec ?? 0
+                    let qStr = queued > 0 ? " (+\(queued) chờ)" : ""
+                    self.bgExtractStatusText = "⏳ Giải nén\(qStr) • \(mb) MB • \(sec)s"
+                    self.refreshHeader()
+                    if self.bgExtractPollTimer == nil {
+                        self.bgExtractPollTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+                            self?.checkBackgroundExtracts()
+                        }
+                    }
+                } else {
+                    self.bgExtractPollTimer?.invalidate()
+                    self.bgExtractPollTimer = nil
+                    self.bgExtractStatusText = nil
+                    if self.lastRunningExtractCount > 0 {
+                        self.fetchRemoteGames()
+                    } else {
+                        self.refreshHeader()
+                    }
+                }
+                self.lastRunningExtractCount = activeCount
+            }
+        }.resume()
     }
 
     private let hapticLight = UIImpactFeedbackGenerator(style: .light)
@@ -823,7 +891,11 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
 
     private func refreshHeader() {
         ipLbl.text = serverBaseURL
-        if isConnected {
+        if let bgTxt = bgExtractStatusText, isConnected {
+            statusDot.backgroundColor = OmniTheme.accent
+            statusLbl.text = bgTxt
+            statusLbl.textColor = UIColor(red: 0.65, green: 0.82, blue: 1.0, alpha: 1.0)
+        } else if isConnected {
             statusDot.backgroundColor = OmniTheme.emerald
             statusLbl.text = "Đã kết nối • \(allGames.count) game • 0 MB iPhone"
             statusLbl.textColor = UIColor(red: 0.43, green: 0.93, blue: 0.73, alpha: 1.0)
@@ -930,6 +1002,7 @@ final class LaptopRemoteViewController: UITableViewController, UISearchResultsUp
                     self.refreshHeader()
                     self.applyFilter()
                     self.syncOtaFromLaptop(silent: true)
+                    self.checkBackgroundExtracts()
                 } else {
                     self.isConnected = false
                     self.allGames = []
