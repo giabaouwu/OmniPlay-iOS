@@ -40,8 +40,26 @@
       }
       var s = JSON.stringify(map);
       if (s.length > 1500000) return false;
-      localStorage.setItem(unsyncedKey, s);
-      return true;
+      try {
+        localStorage.setItem(unsyncedKey, s);
+        return true;
+      } catch (qe) {
+        // QuotaExceededError fallback: evict oldest entries (lowest ts) and retry once
+        var sorted = keys.slice().sort(function (a, b) {
+          return ((map[a] && map[a].ts) || 0) - ((map[b] && map[b].ts) || 0);
+        });
+        while (sorted.length > 1) {
+          delete map[sorted.shift()];
+          var trimmed = JSON.stringify(map);
+          if (trimmed.length <= 1500000) {
+            try {
+              localStorage.setItem(unsyncedKey, trimmed);
+              return true;
+            } catch (qe2) {}
+          }
+        }
+        return false;
+      }
     } catch (e) { return false; }
   }
   if (cfg.saveApiUrl) {
@@ -105,11 +123,11 @@
   });
 
   var pendingSaves = [];
+  var saveQueue = Promise.resolve();
   window.__omniFlushSaves = function () {
-    if (!pendingSaves.length) return Promise.resolve();
     return Promise.race([
-      Promise.all(pendingSaves.slice()),
-      new Promise(function (resolve) { setTimeout(resolve, 1800); })
+      saveQueue.then(function () { return Promise.all(pendingSaves.slice()); }),
+      new Promise(function (resolve) { setTimeout(resolve, 2500); })
     ]);
   };
 
@@ -183,7 +201,9 @@
         });
       };
       try {
-        var p = sendSave(0);
+        // Strict FIFO serialization prevents MZ/MV rename -> writeText -> unlink races!
+        var p = saveQueue.then(function () { return sendSave(0); });
+        saveQueue = p.catch(function () {});
         pendingSaves.push(p);
         p.then(function () {
           var idx = pendingSaves.indexOf(p);
@@ -761,6 +781,85 @@
     return wrapped;
   }
 
+  function makeDummyTrackEntry(trackIndex, animName, loop) {
+    return {
+      trackIndex: trackIndex || 0,
+      animation: { name: String(animName || ''), duration: 0 },
+      loop: !!loop,
+      timeScale: 1,
+      alpha: 1,
+      plainAlpha: 1,
+      trackTime: 0,
+      trackEnd: 0,
+      animationStart: 0,
+      animationEnd: 0,
+      animationLast: 0,
+      nextAnimationLast: 0,
+      delay: 0,
+      mixTime: 0,
+      mixDuration: 0,
+      next: null,
+      mixingFrom: null,
+      isComplete: function () { return true; },
+      listener: null
+    };
+  }
+
+  function makeDummySpineProxy() {
+    var proxy;
+    var base = {
+      timeScale: 1,
+      alpha: 1,
+      scale: { x: 1, y: 1, set: function () {} },
+      setAnimation: function (ti, name, loop) { return makeDummyTrackEntry(ti, name, loop); },
+      addAnimation: function (ti, name, loop) { return makeDummyTrackEntry(ti, name, loop); },
+      clearTrack: function () { return proxy; },
+      clearTracks: function () { return proxy; },
+      setSkin: function () { return proxy; },
+      setSkinByName: function () { return proxy; },
+      setAttachment: function () { return proxy; },
+      setToSetupPose: function () { return proxy; },
+      setMix: function () { return proxy; },
+      setSlotsToSetupPose: function () { return proxy; },
+      setBonesToSetupPose: function () { return proxy; },
+      update: function () { return proxy; },
+      state: {
+        setAnimation: function (ti, name, loop) { return makeDummyTrackEntry(ti, name, loop); },
+        addAnimation: function (ti, name, loop) { return makeDummyTrackEntry(ti, name, loop); },
+        clearTrack: function () {},
+        clearTracks: function () {},
+        addListener: function () {},
+        removeListener: function () {},
+        timeScale: 1
+      }
+    };
+    proxy = base;
+    if (typeof Proxy !== 'function') return base;
+    var fn = function () { return proxy; };
+    proxy = new Proxy(fn, {
+      get: function (_t, prop) {
+        if (prop === Symbol.toPrimitive) return function () { return 0; };
+        if (prop === 'toString') return function () { return ''; };
+        if (prop === 'valueOf') return function () { return 0; };
+        if (prop === 'then') return undefined;
+        if (prop in base) return base[prop];
+        return proxy;
+      },
+      set: function (_t, prop, val) {
+        try { base[prop] = val; } catch (e) {}
+        return true;
+      },
+      apply: function () { return proxy; }
+    });
+    return proxy;
+  }
+
+  function isRecoverablePluginError(err) {
+    var msg = (err && err.message) || String(err || '');
+    var stk = (err && err.stack) || '';
+    return /_spine|picture.*spine|picturespine|animation not found|skin not found|attachment not found|slot not found|live2d|steamworks|koffi|greenworks|failed to start the audio device/i.test(msg + '\n' + stk);
+  }
+
   function wrapSpineAnimProto(proto, methodName) {
     if (!proto || typeof proto[methodName] !== 'function' || proto[methodName].__omniSafeSpine) return;
     var orig = proto[methodName];
@@ -771,27 +870,7 @@
         var msg = (e && e.message) || String(e);
         if (/animation not found/i.test(msg)) {
           reportClientLog('WARN', 'Spine.' + methodName, msg, '');
-          return {
-            trackIndex: arguments[0] || 0,
-            animation: { name: String(arguments[1] || ''), duration: 0 },
-            loop: !!arguments[2],
-            timeScale: 1,
-            alpha: 1,
-            plainAlpha: 1,
-            trackTime: 0,
-            trackEnd: 0,
-            animationStart: 0,
-            animationEnd: 0,
-            animationLast: 0,
-            nextAnimationLast: 0,
-            delay: 0,
-            mixTime: 0,
-            mixDuration: 0,
-            next: null,
-            mixingFrom: null,
-            isComplete: function () { return true; },
-            listener: null
-          };
+          return makeDummyTrackEntry(arguments[0], arguments[1], arguments[2]);
         }
         throw e;
       }
@@ -800,20 +879,109 @@
     proto[methodName] = wrapped;
   }
 
+  function wrapSpineSkeletonMethod(proto, methodName) {
+    if (!proto || typeof proto[methodName] !== 'function' || proto[methodName].__omniSafeSpine) return;
+    var orig = proto[methodName];
+    var wrapped = function () {
+      try {
+        return orig.apply(this, arguments);
+      } catch (e) {
+        var msg = (e && e.message) || String(e);
+        if (/skin not found|attachment not found|slot not found|not found/i.test(msg)) {
+          reportClientLog('WARN', 'Spine.' + methodName, msg, '');
+          return null;
+        }
+        throw e;
+      }
+    };
+    wrapped.__omniSafeSpine = true;
+    proto[methodName] = wrapped;
+  }
+
+  function wrapSpineGetter(proto, methodName, tag) {
+    if (!proto || typeof proto[methodName] !== 'function' || proto[methodName].__omniSafeSpine) return;
+    var orig = proto[methodName];
+    var wrapped = function () {
+      try {
+        return orig.apply(this, arguments);
+      } catch (e) {
+        var msg = (e && e.message) || String(e);
+        if (/null is not an object|undefined is not an object|cannot read propert|_spine/i.test(msg)) {
+          reportClientLog('WARN', tag, msg, (e && e.stack) || '');
+          return makeDummySpineProxy();
+        }
+        throw e;
+      }
+    };
+    wrapped.__omniSafeSpine = true;
+    proto[methodName] = wrapped;
+  }
+
+  function wrapRecoverableCall(proto, methodName, tag, fallbackReturn) {
+    if (!proto || typeof proto[methodName] !== 'function' || proto[methodName].__omniSafeCmd) return;
+    var orig = proto[methodName];
+    var wrapped = function () {
+      try {
+        return orig.apply(this, arguments);
+      } catch (e) {
+        if (isRecoverablePluginError(e)) {
+          reportClientLog('WARN', tag, (e && e.message) || String(e), (e && e.stack) || '');
+          return fallbackReturn;
+        }
+        throw e;
+      }
+    };
+    wrapped.__omniSafeCmd = true;
+    proto[methodName] = wrapped;
+  }
+
   function patchSpineGuards() {
     var sp = window.PIXI && window.PIXI.spine;
-    if (!sp) return;
-    var coreProto = sp.core && sp.core.AnimationState && sp.core.AnimationState.prototype;
-    var legacyProto = sp.AnimationState && sp.AnimationState.prototype;
-    [coreProto, legacyProto].forEach(function (p) {
-      if (!p) return;
-      wrapSpineAnimProto(p, 'setAnimation');
-      wrapSpineAnimProto(p, 'addAnimation');
-    });
+    if (sp) {
+      var coreProto = sp.core && sp.core.AnimationState && sp.core.AnimationState.prototype;
+      var legacyProto = sp.AnimationState && sp.AnimationState.prototype;
+      [coreProto, legacyProto].forEach(function (p) {
+        if (!p) return;
+        wrapSpineAnimProto(p, 'setAnimation');
+        wrapSpineAnimProto(p, 'addAnimation');
+      });
+      var skelCore = sp.core && sp.core.Skeleton && sp.core.Skeleton.prototype;
+      var skelLegacy = sp.Skeleton && sp.Skeleton.prototype;
+      [skelCore, skelLegacy].forEach(function (p) {
+        if (!p) return;
+        wrapSpineSkeletonMethod(p, 'setSkinByName');
+        wrapSpineSkeletonMethod(p, 'setAttachment');
+      });
+    }
+    if (window.Game_Screen && window.Game_Screen.prototype) {
+      wrapSpineGetter(window.Game_Screen.prototype, 'spine', 'Game_Screen.spine');
+    }
+    if (window.Game_Interpreter && window.Game_Interpreter.prototype) {
+      wrapSpineGetter(window.Game_Interpreter.prototype, 'spine', 'Game_Interpreter.spine');
+      wrapRecoverableCall(window.Game_Interpreter.prototype, 'command355', 'Interpreter.command355', true);
+      wrapRecoverableCall(window.Game_Interpreter.prototype, 'pluginCommand', 'Interpreter.pluginCommand', undefined);
+    }
+    if (window.PluginManager) {
+      wrapRecoverableCall(window.PluginManager, 'callCommand', 'PluginManager.callCommand', undefined);
+    }
   }
 
   function patchRpgMakerSaves() {
     patchSpineGuards();
+    // Shield corrupt config.rpgsave/.rmmzsave from crashing title boot
+    if (window.ConfigManager && typeof ConfigManager.load === 'function' && !ConfigManager.load.__omniSafeConfig) {
+      var origCfgLoad = ConfigManager.load;
+      var safeCfgLoad = function () {
+        try {
+          return origCfgLoad.apply(this, arguments);
+        } catch (e) {
+          reportClientLog('WARN', 'ConfigManager.load', (e && e.message) || String(e), '');
+          try { if (typeof ConfigManager.applyData === 'function') ConfigManager.applyData({}); } catch (e2) {}
+        }
+      };
+      safeCfgLoad.__omniSafeConfig = true;
+      ConfigManager.load = safeCfgLoad;
+    }
     // Patch MV Decrypter & MZ Utils so fallback unencrypted/silent audio never triggers "Error: Header is wrong"!
     if (window.Decrypter && typeof Decrypter.decryptArrayBuffer === 'function' && !Decrypter.decryptArrayBuffer.__omniSafeDecrypt) {
       Decrypter.decryptArrayBuffer = wrapDecryptFn(Decrypter.decryptArrayBuffer);
@@ -1101,6 +1269,32 @@
       setTimeout(resumeOfflineAudio, 200);
     };
   }
+  // Keep guarding late-loaded plugins (e.g., PictureSpine.js) after StorageManager is patched
+  var spineWatchCount = 0;
+  var spineWatchT = setInterval(function () {
+    patchSpineGuards();
+    spineWatchCount++;
+    if (spineWatchCount >= 20) clearInterval(spineWatchT);
+  }, 500);
+
+  // Prevent permanent black-screen on iOS WebKit WebGL context loss after app switch
+  document.addEventListener('webglcontextlost', function (e) {
+    try { if (e && typeof e.preventDefault === 'function') e.preventDefault(); } catch (err) {}
+    reportClientLog('WARN', 'WebGL.contextLost', 'WebGL context lost — requested auto-restore', '');
+  }, true);
+
+  // Prevent unsupported .webm cutscenes from soft-locking RPG Maker MV/MZ on iOS Safari
+  document.addEventListener('error', function (e) {
+    try {
+      var el = e && e.target;
+      if (!el || String(el.tagName || '').toUpperCase() !== 'VIDEO') return;
+      var src = el.currentSrc || el.src || '(video)';
+      reportClientLog('WARN', 'Video.unsupported', 'Video failed on iOS, skipping: ' + src, '');
+      if (window.Graphics && typeof Graphics._onVideoEnd === 'function') Graphics._onVideoEnd();
+      if (window.Video && typeof Video._onEnd === 'function') Video._onEnd();
+    } catch (err) {}
+  }, true);
+
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) window.__omniAppBackground();
     else window.__omniAppForeground();

@@ -18,6 +18,20 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         let files: Int
     }
 
+    private enum SortField: String {
+        case date
+        case name
+        case size
+
+        var shortTitle: String {
+            switch self {
+            case .date: return "📅 Ngày"
+            case .name: return "🔤 Tên"
+            case .size: return "📦 Dung lượng"
+            }
+        }
+    }
+
     private struct BrowseEntry: Decodable {
         let name: String
         let path: String
@@ -25,6 +39,9 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         let kind: String?
         let ext: String?
         let size: Int64?
+        let mtime: Double?
+        let ctime: Double?
+        let addedAt: Double?
         let badge: String?
         let canExtract: Bool?
     }
@@ -81,6 +98,10 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
     private var breadcrumbs: [Breadcrumb] = []
     private var allEntries: [BrowseEntry] = []
     private var filteredEntries: [BrowseEntry] = []
+    private var lastStats: Stats?
+    private var sortField: SortField = SortField(rawValue: UserDefaults.standard.string(forKey: "omni_browse_sort_field") ?? "") ?? .date
+    private var sortAsc: Bool = UserDefaults.standard.bool(forKey: "omni_browse_sort_asc")
+    private var sortBarButton: UIBarButtonItem!
 
     private let searchController = UISearchController(searchResultsController: nil)
     private let crumbScroll = UIScrollView()
@@ -120,8 +141,10 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         title = "Tệp Laptop (AList)"
 
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Đóng", style: .plain, target: self, action: #selector(closeSelf))
+        sortBarButton = UIBarButtonItem(image: UIImage(systemName: "arrow.up.arrow.down.circle"), menu: buildSortMenu())
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(reloadCurrent)),
+            sortBarButton,
             UIBarButtonItem(image: UIImage(systemName: "arrow.up.circle"), style: .plain, target: self, action: #selector(goUp))
         ]
 
@@ -316,6 +339,67 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         loadDirectory(breadcrumbs[idx].path)
     }
 
+    private func buildSortMenu() -> UIMenu {
+        let fieldsSection = UIMenu(title: "Sắp xếp theo", options: .displayInline, children: [
+            UIAction(title: "📅 Ngày tải / sửa", state: sortField == .date ? .on : .off) { [weak self] _ in
+                self?.changeSortField(.date)
+            },
+            UIAction(title: "🔤 Tên", state: sortField == .name ? .on : .off) { [weak self] _ in
+                self?.changeSortField(.name)
+            },
+            UIAction(title: "📦 Dung lượng", state: sortField == .size ? .on : .off) { [weak self] _ in
+                self?.changeSortField(.size)
+            }
+        ])
+        let dirSection = UIMenu(title: "Thứ tự", options: .displayInline, children: [
+            UIAction(title: "⬇️ Giảm dần (Từ trên xuống)", state: !sortAsc ? .on : .off) { [weak self] _ in
+                self?.changeSortDirection(asc: false)
+            },
+            UIAction(title: "⬆️ Tăng dần (Từ dưới lên)", state: sortAsc ? .on : .off) { [weak self] _ in
+                self?.changeSortDirection(asc: true)
+            }
+        ])
+        return UIMenu(title: "Sắp xếp tệp", children: [fieldsSection, dirSection])
+    }
+
+    private func changeSortField(_ field: SortField) {
+        if sortField == field {
+            sortAsc.toggle()
+        } else {
+            sortField = field
+            sortAsc = (field == .name)
+        }
+        UserDefaults.standard.set(sortField.rawValue, forKey: "omni_browse_sort_field")
+        UserDefaults.standard.set(sortAsc, forKey: "omni_browse_sort_asc")
+        sortBarButton.menu = buildSortMenu()
+        hapticLight.impactOccurred()
+        updateStatsLabel()
+        applyFilter()
+    }
+
+    private func changeSortDirection(asc: Bool) {
+        sortAsc = asc
+        UserDefaults.standard.set(sortAsc, forKey: "omni_browse_sort_asc")
+        sortBarButton.menu = buildSortMenu()
+        hapticLight.impactOccurred()
+        updateStatsLabel()
+        applyFilter()
+    }
+
+    private func updateStatsLabel() {
+        let isRoot = currentPath.isEmpty
+        let arrow = sortAsc ? "↑" : "↓"
+        if let st = lastStats {
+            if isRoot {
+                statsLabel.text = "Chọn ổ đĩa Laptop Windows (\(st.dirs) ổ)"
+            } else {
+                statsLabel.text = "\(st.dirs) thư mục • \(st.archives) nén • \(st.files) tệp • \(sortField.shortTitle) \(arrow)"
+            }
+        } else {
+            statsLabel.text = isRoot ? "\(allEntries.count) ổ đĩa" : "\(allEntries.count) mục • \(sortField.shortTitle) \(arrow)"
+        }
+    }
+
     private func loadDirectory(_ path: String) {
         let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         guard let url = URL(string: "\(serverBaseURL)/api/browse?path=\(encoded)") else {
@@ -347,15 +431,8 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
                 let isRoot = self.currentPath.isEmpty
                 self.scanBtn.isEnabled = !isRoot
                 self.scanBtn.alpha = isRoot ? 0.45 : 1.0
-                if let st = parsed.stats {
-                    if isRoot {
-                        self.statsLabel.text = "Chọn ổ đĩa Laptop Windows (\(st.dirs) ổ)"
-                    } else {
-                        self.statsLabel.text = "\(st.dirs) thư mục • \(st.archives) tệp nén (.zip/.rar/.7z) • \(st.files) tệp khác"
-                    }
-                } else {
-                    self.statsLabel.text = "\(parsed.entries.count) mục"
-                }
+                self.lastStats = parsed.stats
+                self.updateStatsLabel()
                 self.renderBreadcrumbs()
                 self.applyFilter()
             }
@@ -364,9 +441,35 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
 
     private func applyFilter() {
         let q = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        filteredEntries = q.isEmpty ? allEntries : allEntries.filter {
+        var list = q.isEmpty ? allEntries : allEntries.filter {
             $0.name.lowercased().contains(q) || ($0.badge ?? "").lowercased().contains(q)
         }
+        if !currentPath.isEmpty && list.count > 1 {
+            let asc = sortAsc
+            let field = sortField
+            list.sort { a, b in
+                let ta = a.addedAt ?? a.mtime ?? 0
+                let tb = b.addedAt ?? b.mtime ?? 0
+                switch field {
+                case .date:
+                    if ta != tb { return asc ? (ta < tb) : (ta > tb) }
+                    return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+                case .size:
+                    let sa = a.size ?? 0
+                    let sb = b.size ?? 0
+                    if sa != sb { return asc ? (sa < sb) : (sa > sb) }
+                    if ta != tb { return ta > tb }
+                    return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+                case .name:
+                    let ga = (a.isDir == true) ? 0 : 1
+                    let gb = (b.isDir == true) ? 0 : 1
+                    if ga != gb { return ga < gb }
+                    let cmp = a.name.localizedCaseInsensitiveCompare(b.name)
+                    return asc ? (cmp == .orderedAscending) : (cmp == .orderedDescending)
+                }
+            }
+        }
+        filteredEntries = list
         tableView.reloadData()
     }
 
@@ -528,6 +631,26 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         }.resume()
     }
 
+    private func formatTimestamp(_ ts: Double?) -> String {
+        guard let ts = ts, ts > 0 else { return "" }
+        let diff = Int(Date().timeIntervalSince1970 - ts)
+        if diff >= 0 {
+            if diff < 120 { return "Vừa xong" }
+            if diff < 3600 { return "\(diff / 60) phút trước" }
+            if diff < 86400 { return "\(diff / 3600) giờ trước" }
+        }
+        let d = Date(timeIntervalSince1970: ts)
+        let cal = Calendar.current
+        let df = DateFormatter()
+        df.dateFormat = cal.component(.year, from: d) == cal.component(.year, from: Date()) ? "dd/MM HH:mm" : "dd/MM/yyyy"
+        return df.string(from: d)
+    }
+
+    private func isRecent24h(_ ts: Double?) -> Bool {
+        guard let ts = ts, ts > 0 else { return false }
+        return (Date().timeIntervalSince1970 - ts) < 86400
+    }
+
     private func formatBytes(_ bytes: Int64) -> String {
         if bytes <= 0 { return "" }
         let kb = Double(bytes) / 1024.0
@@ -564,6 +687,9 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
 
         let iconName: String
         let iconColor: UIColor
+        let tsVal = entry.addedAt ?? entry.mtime
+        let tsStr = kind == "drive" ? "" : formatTimestamp(tsVal)
+        let newPrefix = (sortField == .date && isRecent24h(tsVal)) ? "🆕 " : ""
         if kind == "drive" {
             iconName = "externaldrive.fill"
             iconColor = accentCol
@@ -571,30 +697,51 @@ final class RemoteFileBrowserViewController: UIViewController, UITableViewDataSo
         } else if isDir {
             iconName = "folder.fill"
             iconColor = (entry.badge ?? "").isEmpty ? accentCol : emeraldCol
-            cfg.secondaryText = (entry.badge ?? "").isEmpty ? "Thư mục" : "🎮 \(entry.badge!)"
+            let base = (entry.badge ?? "").isEmpty ? "Thư mục" : "🎮 \(entry.badge!)"
+            cfg.secondaryText = newPrefix + (tsStr.isEmpty ? base : "\(base) • \(tsStr)")
             if !(entry.badge ?? "").isEmpty { cfg.secondaryTextProperties.color = emeraldCol }
         } else if canExtract {
             iconName = "doc.zipper"
             iconColor = amberCol
+            var parts = ["Tệp nén \(entry.badge ?? "")"]
             let sz = formatBytes(entry.size ?? 0)
-            cfg.secondaryText = "Tệp nén \(entry.badge ?? "") • \(sz) • Chạm để giải nén"
+            if !sz.isEmpty { parts.append(sz) }
+            if !tsStr.isEmpty { parts.append(tsStr) }
+            parts.append("Chạm để giải nén")
+            cfg.secondaryText = newPrefix + parts.joined(separator: " • ")
             cfg.secondaryTextProperties.color = amberCol
         } else if kind == "exe" {
             iconName = "app.badge"
             iconColor = violetCol
-            cfg.secondaryText = "Ứng dụng • \(formatBytes(entry.size ?? 0))"
+            var parts = ["Ứng dụng"]
+            let sz = formatBytes(entry.size ?? 0)
+            if !sz.isEmpty { parts.append(sz) }
+            if !tsStr.isEmpty { parts.append(tsStr) }
+            cfg.secondaryText = newPrefix + parts.joined(separator: " • ")
         } else if kind == "image" {
             iconName = "photo"
             iconColor = emeraldCol
-            cfg.secondaryText = "Hình ảnh • \(formatBytes(entry.size ?? 0))"
+            var parts = ["Hình ảnh"]
+            let sz = formatBytes(entry.size ?? 0)
+            if !sz.isEmpty { parts.append(sz) }
+            if !tsStr.isEmpty { parts.append(tsStr) }
+            cfg.secondaryText = newPrefix + parts.joined(separator: " • ")
         } else if kind == "audio" {
             iconName = "music.note"
             iconColor = UIColor.systemPink
-            cfg.secondaryText = "Âm thanh • \(formatBytes(entry.size ?? 0))"
+            var parts = ["Âm thanh"]
+            let sz = formatBytes(entry.size ?? 0)
+            if !sz.isEmpty { parts.append(sz) }
+            if !tsStr.isEmpty { parts.append(tsStr) }
+            cfg.secondaryText = newPrefix + parts.joined(separator: " • ")
         } else {
             iconName = "doc.text"
             iconColor = subCol
-            cfg.secondaryText = formatBytes(entry.size ?? 0).isEmpty ? "Tệp" : formatBytes(entry.size ?? 0)
+            var parts: [String] = []
+            let sz = formatBytes(entry.size ?? 0)
+            if !sz.isEmpty { parts.append(sz) }
+            if !tsStr.isEmpty { parts.append(tsStr) }
+            cfg.secondaryText = newPrefix + (parts.isEmpty ? "Tệp" : parts.joined(separator: " • "))
         }
 
         cfg.image = UIImage(systemName: iconName)?.withRenderingMode(.alwaysTemplate)
